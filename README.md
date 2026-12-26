@@ -6,9 +6,9 @@ For how the parts fit together and where each safety rule is enforced, see [ARCH
 
 ## Live links
 
-- **Live website:** `TODO` (add deployed Vercel URL once live)
-- **MCP server endpoint:** `TODO` (will be `https://<live-address>/mcp`)
-- **Test token endpoint:** `TODO` (will be `https://<live-address>/api/eval/token`)
+- **Live website:** https://twiggygenie-cyan.vercel.app
+- **MCP server endpoint:** https://twiggygenie-cyan.vercel.app/mcp
+- **Test token endpoint:** POST https://twiggygenie-cyan.vercel.app/api/eval/token
 
 ## Test logins
 
@@ -123,10 +123,10 @@ npm run evals -- --report     # Re-score saved results without calling the AI
 
 `POST /api/eval/token` creates a fresh test user with the profile you send and returns a bearer token valid for 7 days.
 
-Replace `LIVE-ADDRESS` with the deployed domain (or use `http://localhost:3000` locally):
+To try it locally, use http://localhost:3000 instead of the live address:
 
 ```bash
-curl -X POST https://LIVE-ADDRESS/api/eval/token \
+curl -X POST https://twiggygenie-cyan.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -174,7 +174,7 @@ The MCP endpoint at `/mcp` uses Streamable HTTP transport and requires a bearer 
 ```bash
 TOKEN="paste-the-token-here"
 
-npx @modelcontextprotocol/inspector --cli https://LIVE-ADDRESS/mcp \
+npx @modelcontextprotocol/inspector --cli https://twiggygenie-cyan.vercel.app/mcp \
   --transport http --header "Authorization: Bearer $TOKEN" \
   --method tools/list
 ```
@@ -182,7 +182,7 @@ npx @modelcontextprotocol/inspector --cli https://LIVE-ADDRESS/mcp \
 ### Call a tool
 
 ```bash
-npx @modelcontextprotocol/inspector --cli https://LIVE-ADDRESS/mcp \
+npx @modelcontextprotocol/inspector --cli https://twiggygenie-cyan.vercel.app/mcp \
   --transport http --header "Authorization: Bearer $TOKEN" \
   --method tools/call --tool-name get_menu --tool-arg restaurant_id=R001
 ```
@@ -190,7 +190,7 @@ npx @modelcontextprotocol/inspector --cli https://LIVE-ADDRESS/mcp \
 ### Claude Code
 
 ```bash
-claude mcp add --transport http twiggy https://LIVE-ADDRESS/mcp --header "Authorization: Bearer $TOKEN"
+claude mcp add --transport http twiggy https://twiggygenie-cyan.vercel.app/mcp --header "Authorization: Bearer $TOKEN"
 ```
 
 ### Cursor (`mcp.json`)
@@ -199,7 +199,7 @@ claude mcp add --transport http twiggy https://LIVE-ADDRESS/mcp --header "Author
 {
   "mcpServers": {
     "twiggy": {
-      "url": "https://LIVE-ADDRESS/mcp",
+      "url": "https://twiggygenie-cyan.vercel.app/mcp",
       "headers": { "Authorization": "Bearer paste-the-token-here" }
     }
   }
@@ -208,13 +208,13 @@ claude mcp add --transport http twiggy https://LIVE-ADDRESS/mcp --header "Author
 
 ### Other MCP clients
 
-Configure a Streamable HTTP MCP server pointing at `https://LIVE-ADDRESS/mcp` with header:
+Configure a Streamable HTTP MCP server pointing at `https://twiggygenie-cyan.vercel.app/mcp` with header:
 
 ```text
 Authorization: Bearer <token>
 ```
 
-> Verified locally against `http://localhost:3000/mcp` (including commit `d33990d`) using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed, plus order-level `exclude_allergens`, `diet`, and `max_total` enforcement). Re-run against the deployed `LIVE-ADDRESS` once live (`TODO`).
+> Verified locally against `http://localhost:3000/mcp` (including commit `d33990d`) using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed, plus order-level `exclude_allergens`, `diet`, and `max_total` enforcement). On 26 December, 13 of 13 checks with @modelcontextprotocol/client also passed against the live server.
 
 ## Evaluation results
 
@@ -265,7 +265,6 @@ AI was used in two ways: inside the product, and to build it.
 | Voice | Claude Code built it | We found that it stopped at the first pause, and chose how sending, waiting and volume should work |
 | Reply failures | Claude Code found the causes and fixed them | We reported them from using the app |
 | Evaluation | Claude Code wrote the runner and scorer. Results are scored by code against the dataset, not by an AI | Failures and earlier runs are reported as they happened |
-| Extra test cases, first drafts of the documents, separate checks | `TODO` (teammate: add the tools you used) | |
 
 ## Known limits
 

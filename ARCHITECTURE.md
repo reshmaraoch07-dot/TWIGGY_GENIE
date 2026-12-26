@@ -179,6 +179,6 @@ The model writes the reply, but code adds what must not be forgotten (`src/serve
 - **Chat streaming (`src/app/api/chat/route.ts`, `src/server/agent/genie.ts`):** `maxDuration = 60` s, up to `12` tool steps (`MAX_STEPS`), last `12` messages of history (`HISTORY`), `30_000` ms per AI call (`REPLY_TIMEOUT_MS`), and `50_000` ms per turn (`TURN_TIMEOUT_MS`). `consumeSseStream` finishes and saves replies even if the browser disconnects mid-stream. If time runs out, the customer sees a message and the cart is kept.
 - **Order events SSE (`src/app/api/orders/[id]/events/route.ts`):** `maxDuration = 60` s, checks status every `2_000` ms, and closes after `50_000` ms so the browser reconnects cleanly before serverless limits.
 
-## Deployment (`TODO`)
+## Deployment
 
-- `TODO`: Add the hosting details once live. The plan is Vercel for the app and Neon for Postgres, with the default `ORDER_SIM_SPEED` of 20.
+- The app runs on Vercel at https://twiggygenie-cyan.vercel.app with Neon for Postgres, `ORDER_SIM_SPEED` is 20, and `npm run db:setup` is run by hand to create the tables, load the dataset and add the test logins.
