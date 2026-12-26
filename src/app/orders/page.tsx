@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { OrderCard } from "@/components/order-cards";
+import { viewCart } from "@/server/cart";
 import { getDb } from "@/server/db";
 import { sessionUser } from "@/server/http";
 import { listOrders } from "@/server/orders";
@@ -12,10 +13,12 @@ export const metadata: Metadata = { title: "Your orders | Twiggy Genie" };
 export default async function OrdersPage() {
   const user = await sessionUser();
   if (!user) redirect("/login");
-  const orders = await listOrders(await getDb(), user.id);
+  const db = await getDb();
+  const [orders, cart] = await Promise.all([listOrders(db, user.id), viewCart(db, user)]);
+  const cartCount = cart.items.reduce((n, i) => n + i.quantity, 0);
   return (
     <div className="page">
-      <AppHeader city={user.city} />
+      <AppHeader city={user.city} address={user.address} cartCount={cartCount} />
       <main className="panel">
         <h1>Your orders</h1>
         {orders.length === 0

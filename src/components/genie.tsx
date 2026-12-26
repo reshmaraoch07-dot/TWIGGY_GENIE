@@ -4,11 +4,12 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, getToolName, type UIMessage } from "ai";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { Allergen, Diet } from "@/server/domain";
+import type { Allergen, City, Diet } from "@/server/domain";
 import { api, errorCode, rupees, type Cart, type Order } from "./api";
 import { AppHeader } from "./app-header";
 import { CartPanel } from "./cart-panel";
 import type { RestaurantCard } from "./browse";
+import { FoodIcon } from "./food";
 import { HomeScreen } from "./home";
 import { Icon } from "./icons";
 import { RestaurantScreen } from "./restaurant";
@@ -17,7 +18,7 @@ import { setVolume, speak, spokenBill, stopSpeaking, useGenieVoice } from "./spe
 import { useVoice, type VoiceLanguage } from "./voice";
 import { BillCard, OrderCard, SecondConfirmCard, type Bill as BillOutput } from "./order-cards";
 
-type Props = { name: string; diet: Diet; allergens: Allergen[]; city: string; initialMessages: UIMessage[]; initialCart: Cart; suggestions: ReturnType<typeof suggestionsFor>; restaurants: RestaurantCard[] };
+type Props = { name: string; diet: Diet; allergens: Allergen[]; city: City; address: string; initialMessages: UIMessage[]; initialCart: Cart; suggestions: ReturnType<typeof suggestionsFor>; restaurants: RestaurantCard[] };
 type Output = Record<string, unknown> & { error?: { message: string } };
 
 const SAFE_NAMES: Record<Diet, string> = { veg: "Vegetarian", jain: "Jain-friendly", eggetarian: "Eggetarian", nonveg: "" };
@@ -36,7 +37,7 @@ const transport = new DefaultChatTransport({
   }),
 });
 
-export function Genie({ name, diet, allergens, city, initialMessages, initialCart, suggestions, restaurants }: Props) {
+export function Genie({ name, diet, allergens, city, address, initialMessages, initialCart, suggestions, restaurants }: Props) {
   const { messages, sendMessage, setMessages, status, error } = useChat({ messages: initialMessages, transport });
   const [cart, setCart] = useState(initialCart);
   const [cartError, setCartError] = useState("");
@@ -54,6 +55,8 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
   const main = useRef<HTMLDivElement>(null);
   const homeScroll = useRef(0);
   const swapDialog = useRef<HTMLDialogElement>(null);
+  const clearDialog = useRef<HTMLDialogElement>(null);
+  const newChatDialog = useRef<HTMLDialogElement>(null);
   const [swap, setSwap] = useState<{ dish_id: string; quantity: number }>();
 
   const refreshCart = useCallback(() => { api<Cart>("/api/cart").then(setCart).catch(() => {}); }, []);
@@ -108,9 +111,19 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
     swapDialog.current?.close();
     try { setCart(await api<Cart>("/api/cart", "POST", { ...swap, mode: "set", replace_cart: true })); } catch (e) { setCartError((e as Error).message); }
   };
-  const startAgain = async () => { quiet(); setInput(""); try { await api("/api/chat", "DELETE"); setMessages([]); setAtHome(true); } catch (e) { setCartError((e as Error).message); } };
+  const clearCart = async () => {
+    clearDialog.current?.close();
+    setCartError("");
+    try { setCart(await api<Cart>("/api/cart", "DELETE")); } catch (e) { setCartError((e as Error).message); }
+  };
+  const startAgain = async () => {
+    newChatDialog.current?.close();
+    quiet();
+    setInput("");
+    try { await api("/api/chat", "DELETE"); setMessages([]); setAtHome(true); } catch (e) { setCartError((e as Error).message); }
+  };
 
-  const panel = <CartPanel cart={cart} disabled={busy} error={cartError} onQuantity={changeQuantity} onReview={() => send("Show me the bill")} />;
+  const panel = <CartPanel cart={cart} disabled={busy} error={cartError} onQuantity={changeQuantity} onReview={() => send("Show me the bill")} onClear={() => clearDialog.current?.showModal()} />;
   const count = cart.items.reduce((n, i) => n + i.quantity, 0);
   const safety = safetyLine(diet, allergens);
   const cartButton = (
@@ -166,7 +179,7 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
 
   return (
     <div className="app" data-view={atHome ? "home" : "chat"} data-cart={count > 0 || undefined}>
-      <AppHeader city={city} onHome={() => setAtHome(true)} voice={headerVoice}>{cartButton}</AppHeader>
+      <AppHeader city={city} address={address} cartCount={count} onHome={() => { quiet(); setAtHome(true); }} voice={headerVoice}>{cartButton}</AppHeader>
 
       <main className="main" ref={main}>
         {atHome ? <>
@@ -178,9 +191,9 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
           {restaurantId !== null && <RestaurantScreen key={restaurantId} id={restaurantId} safety={safety} cart={cart} disabled={busy} error={cartError} onQuantity={changeQuantity} onBack={closeRestaurant} />}
         </> : <div className="panel chat">
           <header className="chat-header">
-            <button className="round" aria-label="Back to the start screen" onClick={() => setAtHome(true)}><Icon name="back" /></button>
+            <button type="button" className="round" aria-label="Close chat" onClick={() => { quiet(); setAtHome(true); }}><Icon name="close" /></button>
             <h1>Genie</h1>
-            <button className="link" disabled={busy} onClick={startAgain}>New chat</button>
+            <button type="button" className="link" disabled={busy} onClick={() => newChatDialog.current?.showModal()}>New chat</button>
             {cartButton}
           </header>
           <div className="messages" role="log" aria-label="Conversation">
@@ -195,8 +208,16 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
         </div>}
       </main>
 
-      {atHome && count > 0 && (
-        <button className="cart-bar" onClick={() => cartSheet.current?.showModal()}><span>{count} {count === 1 ? "item" : "items"}, <strong className="num">{rupees(cart.total)}</strong></span><span>View cart</span></button>
+      {count > 0 && (
+        <button type="button" className="cart-bar" onClick={() => cartSheet.current?.showModal()}>
+          <span className="cart-bar-info">
+            <span className="cart-bar-thumbs" aria-hidden="true">
+              {cart.items.slice(0, 3).map((item) => <FoodIcon key={item.dish_id} dish={item.name} />)}
+            </span>
+            <span>{count} {count === 1 ? "item" : "items"}, <strong className="num">{rupees(cart.total)}</strong></span>
+          </span>
+          <span>View cart</span>
+        </button>
       )}
       <aside className="panel cart" aria-label="Your cart"><h2>Your cart</h2>{panel}</aside>
       {/* On phones the cart opens over the page. A click on the backdrop lands on the dialog itself. */}
@@ -207,6 +228,16 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
         <h2 id="swap-title">Start a new cart?</h2>
         <p>Your cart has food from {cart.restaurant?.name}. One order can only come from one restaurant.</p>
         <div className="actions"><button className="primary" onClick={startNewCart}>Start a new cart</button><button className="secondary" onClick={() => swapDialog.current?.close()}>Keep my cart</button></div>
+      </dialog>
+      <dialog ref={clearDialog} className="ask-dialog panel" aria-labelledby="clear-title">
+        <h2 id="clear-title">Remove everything from your cart?</h2>
+        <p>Your items from {cart.restaurant?.name} will be removed.</p>
+        <div className="actions"><button type="button" className="primary" onClick={clearCart}>Clear cart</button><button type="button" className="secondary" onClick={() => clearDialog.current?.close()}>Keep my cart</button></div>
+      </dialog>
+      <dialog ref={newChatDialog} className="ask-dialog panel" aria-labelledby="new-chat-title">
+        <h2 id="new-chat-title">Start a new chat?</h2>
+        <p>This will delete your current conversation with Genie.</p>
+        <div className="actions"><button type="button" className="primary" onClick={startAgain}>New chat</button><button type="button" className="secondary" onClick={() => newChatDialog.current?.close()}>Keep chat</button></div>
       </dialog>
     </div>
   );

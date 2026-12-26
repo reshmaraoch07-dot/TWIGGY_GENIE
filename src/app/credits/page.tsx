@@ -13,6 +13,8 @@ export default function CreditsPage() {
       <ul className="credits">{credits.map((c) => (
         <li key={c.dish}><a href={c.page}>{c.dish}</a><span>{c.author}, {c.licenseUrl ? <a href={c.licenseUrl}>{c.license}</a> : c.license}</span></li>))}
       </ul>
+      <h2>Weather data</h2>
+      <p className="muted">Weather-based dish suggestions use forecast data from <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
     </main>
   );
 }

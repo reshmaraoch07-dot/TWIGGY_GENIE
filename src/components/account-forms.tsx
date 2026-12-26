@@ -45,11 +45,11 @@ function Shell({ title, intro, children }: { title: string; intro: string; child
 const SAFETY = "Genie never adds food that breaks your diet or contains your allergens, even if you forget to mention them.";
 
 /** The profile page has the main menu, so it doesn't use the log-in layout. */
-function ProfileShell({ city, children }: { city: string; children: ReactNode }) {
+function ProfileShell({ city, address, cartCount, children }: { city: City; address: string; cartCount: number; children: ReactNode }) {
   const logOut = async () => { await api("/api/auth/logout", "POST").catch(() => {}); window.location.assign("/"); };
   return (
     <div className="page">
-      <AppHeader city={city} />
+      <AppHeader city={city} address={address} cartCount={cartCount} />
       <main className="panel account-form"><h1>Your profile</h1><p className="muted">{SAFETY}</p>{children}
         <button className="secondary" onClick={logOut}>Log out</button></main>
     </div>
@@ -74,7 +74,7 @@ export function LoginForm() {
 type Profile = { name: string; diet: Diet; allergens: Allergen[]; city: City; address: string; budget: number };
 
 /** Signs up when there is no profile yet, and edits it when there is. */
-export function ProfileForm({ profile }: { profile?: Profile }) {
+export function ProfileForm({ profile, cartCount = 0 }: { profile?: Profile; cartCount?: number }) {
   const { error, busy, submit } = useSubmit((form) => {
     const body = { ...Object.fromEntries(form), allergens: form.getAll("allergens"), budget: Number(form.get("budget")) };
     return profile ? api("/api/profile", "PATCH", body) : api("/api/auth/signup", "POST", body);
@@ -105,7 +105,7 @@ export function ProfileForm({ profile }: { profile?: Profile }) {
         <button className="primary" disabled={busy}>{busy ? "Saving…" : profile ? "Save changes" : "Create account"}</button>
       </form>
   );
-  if (profile) return <ProfileShell city={profile.city}>{form}<VoiceSettings /><Connect /></ProfileShell>;
+  if (profile) return <ProfileShell city={profile.city} address={profile.address} cartCount={cartCount}>{form}<VoiceSettings /><Connect /></ProfileShell>;
   return (
     <Shell title="Create your account" intro={SAFETY}>
       {form}

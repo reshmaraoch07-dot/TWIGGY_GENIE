@@ -1,0 +1,133 @@
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { DELETE as deleteCart, GET as getCart, POST as postCart } from "@/app/api/cart/route";
+import { nearestCity } from "@/components/location";
+import { DISHES } from "@/components/photos";
+import { suggestionsFor } from "@/components/suggestions";
+import { clearWeatherCache, weatherForCity } from "@/components/weather";
+import { createEvalUser } from "@/server/auth";
+import { createLocalDb, type Db } from "@/server/db";
+import { CITY_CENTRES } from "@/server/domain";
+import { evalProfileSchema } from "@/server/validation";
+
+const all = new Set(DISHES);
+
+describe("clear cart API", () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await createLocalDb();
+    (globalThis as { __twiggyDb?: unknown }).__twiggyDb = db;
+  });
+
+  const makeToken = async (city = "Bengaluru") =>
+    (await createEvalUser(db, evalProfileSchema.parse({ diet: "nonveg", allergens: [], city, budget: 500 }))).token;
+
+  it("clears the user's own cart and returns empty viewCart", async () => {
+    const token = await makeToken();
+    const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+    const added = await postCart(new Request("http://localhost/api/cart", {
+      method: "POST", headers, body: JSON.stringify({ dish_id: "D0008", quantity: 2 }),
+    }));
+    expect(added.status).toBe(200);
+    expect((await added.json()).items.length).toBe(1);
+
+    const cleared = await deleteCart(new Request("http://localhost/api/cart", { method: "DELETE", headers }));
+    expect(cleared.status).toBe(200);
+    expect(await cleared.json()).toMatchObject({ restaurant: null, items: [], total: 0 });
+  });
+
+  it("does not allow one user to clear another user's cart", async () => {
+    const tokenA = await makeToken();
+    const tokenB = await makeToken();
+    const headersA = { authorization: `Bearer ${tokenA}`, "content-type": "application/json" };
+    const headersB = { authorization: `Bearer ${tokenB}`, "content-type": "application/json" };
+
+    await postCart(new Request("http://localhost/api/cart", {
+      method: "POST", headers: headersA, body: JSON.stringify({ dish_id: "D0008", quantity: 1 }),
+    }));
+
+    const clearedB = await deleteCart(new Request("http://localhost/api/cart", { method: "DELETE", headers: headersB }));
+    expect(clearedB.status).toBe(200);
+    expect((await clearedB.json()).items).toEqual([]);
+
+    const cartA = await getCart(new Request("http://localhost/api/cart", { method: "GET", headers: headersA }));
+    expect(cartA.status).toBe(200);
+    expect((await cartA.json()).items).toMatchObject([{ dish_id: "D0008", quantity: 1 }]);
+  });
+
+  it("requires authentication", async () => {
+    const res = await deleteCart(new Request("http://localhost/api/cart", {
+      method: "DELETE", headers: { authorization: "Bearer nope" },
+    }));
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("nearestCity", () => {
+  it("picks the nearest city within 50 km", () => {
+    expect(nearestCity({ lat: CITY_CENTRES.Bengaluru.lat + 0.03, lng: CITY_CENTRES.Bengaluru.lng - 0.02 })).toMatchObject({
+      ok: true, city: "Bengaluru",
+    });
+    expect(nearestCity({ lat: CITY_CENTRES.Mumbai.lat - 0.04, lng: CITY_CENTRES.Mumbai.lng + 0.03 })).toMatchObject({
+      ok: true, city: "Mumbai",
+    });
+  });
+
+  it("rejects locations more than 50 km from any served city", () => {
+    // Jaipur is hundreds of km from all 6 served cities.
+    const result = nearestCity({ lat: 26.9124, lng: 75.7873 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.nearest).toBe("Delhi");
+      expect(result.distanceKm).toBeGreaterThan(50);
+    }
+  });
+});
+
+describe("weather suggestions", () => {
+  beforeEach(() => clearWeatherCache());
+
+  it("falls back to time-of-day suggestions when the weather request fails", async () => {
+    const weather = await weatherForCity("Bengaluru", {
+      fetch: async () => { throw new Error("Network down"); },
+    });
+    expect(weather).toBeNull();
+
+    const evening = new Date("2026-12-24T14:30:00Z"); // 20:00 IST
+    expect(suggestionsFor(evening, all, false, weather)).toEqual(suggestionsFor(evening, all, false));
+  });
+
+  it("caches weather for 30 minutes per city centre", async () => {
+    let calls = 0;
+    const mockFetch: typeof fetch = async (input) => {
+      calls += 1;
+      expect(String(input)).toContain(`latitude=${CITY_CENTRES.Chennai.lat}`);
+      expect(String(input)).toContain(`longitude=${CITY_CENTRES.Chennai.lng}`);
+      return new Response(JSON.stringify({ current: { temperature_2m: 34, weather_code: 0 } }), { status: 200 });
+    };
+
+    const t0 = 1_700_000_000_000;
+    expect(await weatherForCity("Chennai", { fetch: mockFetch, now: t0 })).toEqual({ temperature: 34, weatherCode: 0 });
+    expect(await weatherForCity("Chennai", { fetch: mockFetch, now: t0 + 10 * 60_000 })).toEqual({ temperature: 34, weatherCode: 0 });
+    expect(calls).toBe(1);
+
+    // After 30 minutes it fetches again.
+    expect(await weatherForCity("Chennai", { fetch: mockFetch, now: t0 + 31 * 60_000 })).toEqual({ temperature: 34, weatherCode: 0 });
+    expect(calls).toBe(2);
+  });
+
+  it("puts fitting dishes first and explains why for rain, heat, and cool weather", () => {
+    const evening = new Date("2026-12-24T14:30:00Z"); // 20:00 IST
+
+    const rainy = suggestionsFor(evening, all, false, { temperature: 24, weatherCode: 61 });
+    expect(rainy.phrase).toBe("for a rainy evening");
+    expect(rainy.dishes[0]).toBe("Vada Pav");
+
+    const hot = suggestionsFor(evening, all, false, { temperature: 35, weatherCode: 0 });
+    expect(hot.phrase).toBe("for a hot evening");
+    expect(hot.dishes[0]).toBe("Fruit Custard");
+
+    const cool = suggestionsFor(evening, all, false, { temperature: 16, weatherCode: 0 });
+    expect(cool.phrase).toBe("for a cool evening");
+    expect(cool.dishes[0]).toBe("Butter Chicken");
+  });
+});
