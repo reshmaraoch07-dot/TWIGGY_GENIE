@@ -181,4 +181,4 @@ The model writes the reply, but code adds what must not be forgotten (`src/serve
 
 ## Deployment
 
-- The app runs on Vercel at https://twiggygenie-cyan.vercel.app with Neon for Postgres, `ORDER_SIM_SPEED` is 20, and `npm run db:setup` is run by hand to create the tables, load the dataset and add the test logins.
+- The app runs on Vercel at https://twiggygenie-cyan.vercel.app (configured in `vercel.json` for the Singapore region, `sin1`, near the database) with Neon for Postgres, `ORDER_SIM_SPEED` is 20, and `npm run db:setup` is run by hand to create the tables, load the dataset and add the test logins.

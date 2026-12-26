@@ -34,7 +34,7 @@ Use these on the live website, or sign up with any email address. They are share
 | G1 Streaming chat with visible tool calls | Done. Each sentence appears whole, not letter by letter | `src/components/genie.tsx` |
 | G2 "My usual" from past orders | Done | `src/server/agent/prompt.ts` |
 | G3 Live order tracking in the chat (SSE) | Done | `src/app/api/orders/[id]/events` |
-| Bonus: voice in and out | Done. Tested with synthetic voices | `src/components/voice.ts`, `speak.ts` |
+| Bonus: voice in and out | Done. Tested with real voices | `src/components/voice.ts`, `speak.ts` |
 | Bonus: Hinglish, and Hindi | Done | `src/server/agent/language.ts` |
 | Bonus: suggestions by time of day | Done. Weather isn't used | `src/components/suggestions.ts` |
 | Bonus: group orders | Not built | |
@@ -53,13 +53,20 @@ Use these on the live website, or sign up with any email address. They are share
 
 Requires **Node.js 22 or newer**.
 
-1. Install dependencies:
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/reshmaraoch07-dot/TWIGGY_GENIE.git
+   cd TWIGGY_GENIE
+   ```
+
+2. Install dependencies:
 
    ```bash
    npm install
    ```
 
-2. Copy `.env.example` to `.env` and fill in **one** AI provider API key for Genie:
+3. Copy `.env.example` to `.env` and fill in your AI keys (the Google key runs Genie, and adding the Groq key gives better voice recognition and backup AI models):
 
    ```bash
    cp .env.example .env
@@ -70,13 +77,13 @@ Requires **Node.js 22 or newer**.
    | Variable | Purpose |
    | --- | --- |
    | `DATABASE_URL` | Optional in development. Leave empty to use a local embedded Postgres database (PGlite) stored in `.data/postgres`. Required on Vercel / Neon deployments. |
-   | `GOOGLE_GENERATIVE_AI_API_KEY` | Enables Gemini (default model `gemini-3.5-flash-lite`). Set only one provider key. |
-   | `GROQ_API_KEY` | Enables Groq (default model `openai/gpt-oss-120b`), and better voice recognition. For voice only, set it together with the Google key, which Genie then uses for replies. |
+   | `GOOGLE_GENERATIVE_AI_API_KEY` | Runs Genie (default model `gemini-3.5-flash-lite`). |
+   | `GROQ_API_KEY` | Gives better voice recognition (Whisper) and backup AI models (`openai/gpt-oss-120b` and `llama-3.3-70b-versatile`) alongside the Google key. |
    | `OPENROUTER_API_KEY` | Enables OpenRouter (also set `GENIE_MODEL`). |
    | `GENIE_MODEL` | Optional model override. Required when using OpenRouter. |
    | `ORDER_SIM_SPEED` | Simulated cooking and travel minutes per real minute (default `20`). |
 
-3. (Only if using a remote Postgres database such as Neon) Create tables and load the dataset:
+4. (Only if using a remote Postgres database such as Neon) Create tables and load the dataset:
 
    ```bash
    npm run db:setup
@@ -84,7 +91,7 @@ Requires **Node.js 22 or newer**.
 
    If `DATABASE_URL` is left empty, the app automatically migrates and seeds `.data/postgres` on first request.
 
-4. Start the development server:
+5. Start the development server:
 
    ```bash
    npm run dev
@@ -114,7 +121,7 @@ npm run evals -- --report     # Re-score saved results without calling the AI
 
 1. Create a Neon database and copy its connection string.
 2. Put it in `.env` as `DATABASE_URL`, then run `npm run db:setup` once to create the tables, load the dataset and add the test logins.
-3. Import the repository in Vercel, and add `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` as environment variables.
+3. Import the repository in Vercel, and add `DATABASE_URL`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, and `ORDER_SIM_SPEED=20` as environment variables. [`vercel.json`](./vercel.json) runs the server in Singapore (`sin1`), near the database.
 4. Deploy, then check that `/api/eval/token` returns a token and `/mcp` lists eight tools.
 
 ## How to get a test token
@@ -148,7 +155,7 @@ Allowed profile values:
 
 On the website, open **Profile** and choose **Create a token** under "Use another AI assistant". It shows the token once, with ready-made setup for Claude Code and Cursor. The token lasts 30 days.
 
-The same token is available by calling `POST /api/auth/mcp-token` with their session cookie or existing bearer token.
+The same token is available by calling `POST /api/auth/mcp-token` with your session cookie or existing bearer token.
 
 > **Never commit tokens or API keys to GitHub files or issues.**
 
@@ -214,7 +221,7 @@ Configure a Streamable HTTP MCP server pointing at `https://twiggygenie-cyan.ver
 Authorization: Bearer <token>
 ```
 
-> Verified locally against `http://localhost:3000/mcp` (including commit `d33990d`) using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed, plus order-level `exclude_allergens`, `diet`, and `max_total` enforcement). On 26 December, 13 of 13 checks with @modelcontextprotocol/client also passed against the live server.
+> Verified locally against `http://localhost:3000/mcp` using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed, plus order-level `exclude_allergens`, `diet`, and `max_total` enforcement). On 26 December, 13 of 13 checks with @modelcontextprotocol/client also passed against the live server.
 
 ## Evaluation results
 
@@ -261,17 +268,17 @@ AI was used in two ways: inside the product, and to build it.
 | Part | How AI was used | What we decided or checked |
 | --- | --- | --- |
 | Commerce API, MCP server, Genie | Claude Code wrote the code and tests | Scope, stack and what to leave out (group orders) |
-| Design | Claude Code built it | We chose the direction from several options and our own reference images |
+| Design | Claude Code built the initial design, and Antigravity built the cream and orange redesign | We chose the direction from several options and our own reference images |
 | Voice | Claude Code built it | We found that it stopped at the first pause, and chose how sending, waiting and volume should work |
 | Reply failures | Claude Code found the causes and fixed them | We reported them from using the app |
 | Evaluation | Claude Code wrote the runner and scorer. Results are scored by code against the dataset, not by an AI | Failures and earlier runs are reported as they happened |
-| Research, planning, testing, debugging | Claude | |
-| Building, fixing, debugging | Antigravity | |
-| Writing tests, improving code, documentation | GitHub Copilot | |
+| Research, planning, testing, debugging | Claude | Directed and reviewed the research, planning, testing, and debugging. |
+| Building, fixing, debugging | Antigravity | Directed and reviewed the building, fixing, and debugging. |
+| Writing tests, improving code, documentation | GitHub Copilot | Directed and reviewed the tests, code improvements, and documentation. |
 
 ## Known limits
 
-- **Typecheck & tests:** `npm run typecheck`, `npm test` (`287/287` tests) and `npm run build` all pass. Separate local checks of commit `d33990d` also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`287/287` tests) and `npm run build` all pass. Separate local checks also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
 - **Limits given in chat:** Code reads allergies, diet and price limits from chat messages with word patterns, in English, Hinglish and some Hindi. An unusual phrasing can be missed, and then only the AI applies it. Saving an allergy in the profile is always the safest.
 - **Other AI assistants:** The server can require a valid confirmation ID, but it can't see whether another assistant really asked its user. It also only knows limits from that chat if the assistant sends them. In Genie, code checks both.
 - **Saved budget:** Going over the usual budget shows a warning but doesn't block the order. Only totals above ₹2,000 need a second yes.
@@ -281,6 +288,10 @@ AI was used in two ways: inside the product, and to build it.
 - **Plain-yes confirmation matching:** In Genie chat, order approval only activates on a plain yes (English, Hinglish, or Hindi keywords without extra unknown words or `?`). Mixed replies like `"yes, but make it two"` do not place the order and prompt Genie to adjust and re-preview instead.
 - **Language detection:** Hinglish detection relies on a curated word list in `src/server/agent/language.ts`, so uncommon Hinglish phrasing may occasionally receive an English reply.
 - **One restaurant per cart:** Adding a dish from a different restaurant requires explicit confirmation (`replace_cart: true`).
-- **Free AI plan:** Google's free plan allows 15 AI calls a minute and 500 a day for the whole site, and one request uses about 2 to 4. If a model is over its limit, overloaded, silent for 8 seconds or breaks off, the next one your keys allow takes over: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, then two Groq models. Turn on billing before a busy demo.
-- **Voice recognition:** Groq's free plan allows about 10 recordings a minute and 100 a day for each of two Whisper models. After that, or on Android, the browser's own words are used. Checked with synthetic voices only: fast Hinglish corrections can still be misheard.
+- **Free AI limits:** Google's free plan allows 15 AI calls a minute and 500 a day for the whole site (one request uses about 2 to 4), and Groq's free plan allows about 10 recordings a minute and 100 a day for each of two Whisper models. If a chat model is over its limit, overloaded, silent for 8 seconds or breaks off, the next one your keys allow takes over: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, then two Groq models; once Whisper limits are reached (or on Android), the browser's own speech recognition is used. Turn on billing before a busy demo.
+- **Voice recognition:** Checked with real voices: fast Hinglish corrections can still be misheard.
 - **AI provider rate limits:** Free-tier quotas can pause evaluation runs; `npm run evals` saves each finished case so runs can resume (and detects both Groq `retry-after` headers and Gemini `retryDelay` / `PerDay` bodies).
+
+## Team
+
+- **RESHMA** (solo)
