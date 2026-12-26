@@ -30,7 +30,7 @@ Use these on the live website, or sign up with any email address. They are share
 | M3 MCP server: 8 tools, typed schemas, a token per user, confirmation IDs | Done | `src/server/mcp`, `/mcp` |
 | M4 Genie: multi-turn changes, one clarifying question, bill and "yes" before ordering | Done | `src/server/agent` |
 | M5 Guardrails in code | Done | `src/server/safety.ts`, `cart.ts`, `orders.ts` |
-| M6 Evaluation script and results | Done: 59 of 60, no violations | `evals`, [results](#evaluation-results) |
+| M6 Evaluation script and results | Done: 60 of 60, no violations | `evals`, [results](#evaluation-results) |
 | G1 Streaming chat with visible tool calls | Done. Each sentence appears whole, not letter by letter | `src/components/genie.tsx` |
 | G2 "My usual" from past orders | Done | `src/server/agent/prompt.ts` |
 | G3 Live order tracking in the chat (SSE) | Done | `src/app/api/orders/[id]/events` |
@@ -46,7 +46,10 @@ Use these on the live website, or sign up with any email address. They are share
 - Change an order as you talk: "make it two", "swap it for something less spicy", "my usual".
 - Browse instead of typing: restaurants with ratings, delivery times and full menus, filtered by your diet and allergies.
 - **Order by voice:** tap the microphone and speak, with as many pauses as you need. Tap Send, say "send it" or "bhej do", or stay quiet for 8 seconds. Genie answers aloud at the volume you set, then listens again. This needs a browser with speech recognition, such as Chrome or Edge. The browser may send the audio to its own speech service. With a `GROQ_API_KEY`, a recording of each message also goes to Groq, where Whisper writes the final words using our dish names. We don't store recordings. Choose Genie's voice on the Profile page.
-- Suggest dishes that suit the time of day and that you can actually eat.
+- Suggest dishes that suit the time of day and current weather, and that you can actually eat.
+- Share a group order link so friends can add dishes without logging in, checked against both their food rules and yours.
+- Mark orders as paid with a demo payment (UPI or card, no real money) after placing them.
+- Switch your city (or use your location within 50 km) and delivery address from the header.
 - Follow an order live in the chat or on the Orders page, from placed to delivered.
 - Work with other AI assistants over MCP.
 
@@ -124,6 +127,7 @@ npm run evals -- --report     # Re-score saved results without calling the AI
 2. Put it in `.env` as `DATABASE_URL`, then run `npm run db:setup` once to create the tables, load the dataset and add the test logins.
 3. Import the repository in Vercel, and add `DATABASE_URL`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, and `ORDER_SIM_SPEED=20` as environment variables. [`vercel.json`](./vercel.json) runs the server in Singapore (`sin1`), near the database.
 4. Deploy, then check that `/api/eval/token` returns a token and `/mcp` lists eight tools.
+5. When an update adds new files in `drizzle/`, `npm run db:setup` must run before the new version is deployed.
 
 ## How to get a test token
 
@@ -249,6 +253,8 @@ The model is `gemini-3.5-flash-lite`, without the backup models. Costs use stand
 | #15: the reply broke off | Google's service was overloaded mid-answer | A backup model now takes over, and the half-finished answer is dropped |
 | #26: offered fried rice dishes that nobody sells | The model guessed names after refusing the egg dish | Code gives the model the closest dish this customer can order |
 | #106: said a closed restaurant doesn't exist | The model misspelt a search option, which was silently ignored | Code tells the model which options exist |
+
+The next full run scored 59 of 60. The one failure was #25, "make it two" with an empty cart: Genie said to add a dish first, instead of asking which one. The final run, after the new features were added, scored 60 of 60. AI replies vary between runs, so another run may differ slightly.
 
 ### A failure we fixed
 

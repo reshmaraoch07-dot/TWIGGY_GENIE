@@ -69,10 +69,11 @@ Every user-owned row points to `users` and is deleted with it.
 | Order status worked out from the clock | A background worker | It works on serverless hosting and can't fall behind. Restaurants can't change a status by hand. |
 | One Next.js app for the website, API and MCP server | Three services | One deployment and one set of safety rules. The parts can't be scaled separately. |
 | Genie calls our MCP server in-process | A network call to our own address | It is faster, and still uses the same tools and rules as outside assistants. |
-| A small, fast model with checks in code | A larger model | Replies take about 1.4 s and cost little. Code has to catch more slips. |
+| A small, fast model with checks in code | A larger model | Replies took 1.4 to 4.5 s on average in our runs, depending on how busy the AI service was. Code has to catch more slips. |
 | Each AI answer is held until complete | Showing it letter by letter | A backup model can take over cleanly. Text appears a moment later. |
 | Unknown allergens are blocked for anyone with an allergy | Showing them with a warning | Safer, but it hides some dishes that may be fine. |
 | Straight-line distance at 25 km/h | A maps service | Free and repeatable, but it ignores real roads and traffic. |
+| Check every group dish against the host's rules as well as the friend's | Checking only the friend's rules | It reuses the same safe cart and bill, but a vegetarian host can't order meat for a friend. |
 
 ## Confirmation steps: from preview to order
 
