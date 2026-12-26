@@ -23,7 +23,7 @@ const allergens = z.array(z.string()).max(20).transform((list, ctx): Allergen[] 
 const city = z.string().transform((value, ctx): City => {
   const parsed = parseCity(value);
   if (parsed) return parsed;
-  ctx.addIssue({ code: "custom", message: `Twiggy delivers only in ${CITIES.join(", ")}.` });
+  ctx.addIssue({ code: "custom", message: `TWIGGY delivers only in ${CITIES.join(", ")}.` });
   return z.NEVER;
 });
 

@@ -121,7 +121,7 @@ export function AppHeader({ city, address = "", cartCount, onHome, voice, childr
   return (
     <>
       <header className="app-header">
-        <Link href="/" className="brand" onClick={onHome}>Twiggy Genie</Link>
+        <Link href="/" className="brand" onClick={onHome}>TWIGGY</Link>
         <nav className="menu" aria-label="Main">
           <Link href="/" aria-current={path === "/" ? "page" : undefined} onClick={onHome}>
             <Icon name="home" size={22} /><span>Home</span>

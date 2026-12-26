@@ -1,6 +1,6 @@
-# Twiggy Genie
+# TWIGGY
 
-Twiggy Genie is a food-ordering app that works by talking to an AI assistant. You tell it what you want, such as "something spicy and vegetarian under ₹300, no peanuts", and it searches restaurants, fills your cart, shows the final bill, and waits for your "yes" before placing the order. All safety rules—diets, allergies, closed restaurants, delivery areas, and confirmations—are enforced in server code, not just by the AI. No real food or money is involved; order progress is simulated from the clock.
+TWIGGY is a food-ordering app that works by talking to an AI assistant. You tell it what you want, such as "something spicy and vegetarian under ₹300, no peanuts", and it searches restaurants, fills your cart, shows the final bill, and waits for your "yes" before placing the order. All safety rules—diets, allergies, closed restaurants, delivery areas, and confirmations—are enforced in server code, not just by the AI. No real food or money is involved; order progress is simulated from the clock.
 
 For how the parts fit together and where each safety rule is enforced, see [ARCHITECTURE.md](./ARCHITECTURE.md).
 

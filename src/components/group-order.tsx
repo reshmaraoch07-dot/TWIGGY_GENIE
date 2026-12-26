@@ -131,7 +131,7 @@ export function GroupOrder({ initial }: { initial: GroupView }) {
     <main className="panel sheet group-page">
       <header className="group-header">
         <div>
-          <Link href="/" className="brand">Twiggy Genie</Link>
+          <Link href="/" className="brand">TWIGGY</Link>
           <h1>Group order from {group.restaurant.name}</h1>
           <p className="muted">Hosted by {group.host_first_name}. This order also follows {group.host_first_name}&apos;s food rules.</p>
         </div>
@@ -140,13 +140,13 @@ export function GroupOrder({ initial }: { initial: GroupView }) {
       {group.status === "closed" && (
         <div className="notice" role="status">
           <p><strong>This group order is closed.</strong> {group.host_first_name} has already moved the items to their cart.</p>
-          <p><Link href="/" className="link">Go to Twiggy Genie</Link></p>
+          <p><Link href="/" className="link">Go to TWIGGY</Link></p>
         </div>
       )}
       {group.status === "expired" && (
         <div className="notice" role="status">
           <p><strong>This group order link has expired.</strong> Ask {group.host_first_name} to start a new group order.</p>
-          <p><Link href="/" className="link">Go to Twiggy Genie</Link></p>
+          <p><Link href="/" className="link">Go to TWIGGY</Link></p>
         </div>
       )}
 

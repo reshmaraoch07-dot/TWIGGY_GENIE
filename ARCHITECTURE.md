@@ -1,6 +1,6 @@
-# Twiggy Genie Architecture
+# TWIGGY Architecture
 
-This document explains how Twiggy Genie works, where each safety rule is enforced, how prompt injections are handled, and how order tracking works.
+This document explains how TWIGGY works, where each safety rule is enforced, how prompt injections are handled, and how order tracking works.
 
 ## System diagram
 

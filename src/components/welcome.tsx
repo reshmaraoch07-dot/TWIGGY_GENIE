@@ -14,7 +14,7 @@ export function Welcome() {
   return (
     <div className="site">
       <header className="app-header">
-        <p className="brand">Twiggy Genie</p>
+        <p className="brand">TWIGGY</p>
         <div className="header-end"><Link href="/login" className="secondary">Log in</Link></div>
       </header>
 

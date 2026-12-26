@@ -8,7 +8,7 @@ import { getDb } from "@/server/db";
 import { sessionUser } from "@/server/http";
 import { listOrders } from "@/server/orders";
 
-export const metadata: Metadata = { title: "Your orders | Twiggy Genie" };
+export const metadata: Metadata = { title: "Your orders | TWIGGY" };
 
 export default async function OrdersPage() {
   const user = await sessionUser();

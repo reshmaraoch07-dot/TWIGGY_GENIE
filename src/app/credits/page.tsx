@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import credits from "@/components/photo-credits.json";
 
-export const metadata: Metadata = { title: "Photo credits | Twiggy Genie" };
+export const metadata: Metadata = { title: "Photo credits | TWIGGY" };
 
 export default function CreditsPage() {
   return (
     <main className="panel sheet">
-      <Link href="/" className="brand">Twiggy Genie</Link>
+      <Link href="/" className="brand">TWIGGY</Link>
       <h1>Photo credits</h1>
       <p className="muted">These photos show the type of dish, not a restaurant&apos;s own plate. All come from Wikimedia Commons and were cropped and brightened.</p>
       <ul className="credits">{credits.map((c) => (

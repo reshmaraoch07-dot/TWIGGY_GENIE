@@ -37,7 +37,7 @@ function Shell({ title, intro, children }: { title: string; intro: string; child
   return (
     <main className="account">
       <div className="account-art" aria-hidden="true"><Food dish="Veg Thali" /></div>
-      <div className="panel account-form"><Link href="/" className="brand">Twiggy Genie</Link><h1>{title}</h1><p className="muted">{intro}</p>{children}</div>
+      <div className="panel account-form"><Link href="/" className="brand">TWIGGY</Link><h1>{title}</h1><p className="muted">{intro}</p>{children}</div>
     </main>
   );
 }
