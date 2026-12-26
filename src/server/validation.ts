@@ -117,3 +117,23 @@ export const placeOrderSchema = z.object({
 export const payOrderSchema = z.object({
   method: z.enum(["upi", "card"]),
 });
+
+export const createGroupSchema = z.object({
+  restaurant_id: z.string().min(1).max(20),
+});
+
+export const joinGroupSchema = z.object({
+  name: z.string().trim().min(1).max(50),
+  diet,
+  allergens: allergens.default([]),
+});
+
+export const setGroupItemSchema = z.object({
+  dish_id: z.string().min(1).max(20),
+  quantity: z.number().int().min(0).max(10),
+  member_id: z.string().uuid().optional(),
+});
+
+export const finishGroupSchema = z.object({
+  replace_cart: z.boolean().default(false),
+});

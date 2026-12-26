@@ -241,6 +241,16 @@ button.filter:hover { background: var(--grey); }
 .pay-row .secondary { min-height: 44px; padding: .25rem 1.25rem; }
 .pay-methods { margin-bottom: 1.25rem; }
 .pay-methods legend { font-weight: 600; }
+.group-banner { margin-top: 1rem; display: grid; gap: .75rem; justify-items: start; }
+.group-share { width: 100%; display: grid; gap: .75rem; padding: 1rem; border-radius: 20px; background: var(--grey); }
+.group-share-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.group-share-actions input { flex: 1 1 14rem; min-width: 0; min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--edge); border-radius: 99px; background: var(--white); }
+.group-share-actions .secondary, .group-share-actions .primary { min-height: 44px; padding: .25rem 1.25rem; }
+.group-page { display: grid; gap: 1.5rem; }
+.group-header h1 { margin: 1.25rem 0 .25rem; }
+.group-summary { display: grid; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+.group-members { display: grid; gap: 1rem; }
+.group-members > li { display: grid; gap: .375rem; padding: .875rem 1rem; border-radius: 18px; background: var(--grey); }
 .empty { display: grid; justify-items: start; gap: 1.25rem; margin-top: 1rem; max-width: 30rem; }
 
 /* Cart */

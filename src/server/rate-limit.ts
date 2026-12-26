@@ -12,6 +12,7 @@ const LIMITS = {
   chatPerDay: { max: 200, windowMs: DAY, message: "You've reached today's limit for messages to Genie. Please come back tomorrow." },
   signup: { max: 30, windowMs: 60 * MINUTE, message: "Too many accounts were created from here. Try again in an hour." },
   evalToken: { max: 300, windowMs: 60 * MINUTE, message: "Too many test tokens were created from here. Try again in an hour." },
+  groupJoin: { max: 30, windowMs: 60 * MINUTE, message: "Too many group order joins from here. Try again in an hour." },
 };
 
 /** Counts one use and refuses it if there have been too many. Kept in the database, because hosting runs many copies of the app. */

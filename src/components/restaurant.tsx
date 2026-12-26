@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { getMenu } from "@/server/catalog";
 import { api, rupees, type Cart } from "./api";
@@ -24,6 +25,10 @@ export function RestaurantScreen({ id, safety, cart, disabled, error, onQuantity
   const [problem, setProblem] = useState("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("Best rated");
+  const [groupCode, setGroupCode] = useState("");
+  const [groupBusy, setGroupBusy] = useState(false);
+  const [groupError, setGroupError] = useState("");
+  const [copied, setCopied] = useState(false);
   useEffect(() => {
     let current = true;
     api<Menu>(`/api/restaurants/${encodeURIComponent(id)}/menu`).then((m) => { if (current) setMenu(m); }, (e: Error) => { if (current) setProblem(e.message); });
@@ -38,6 +43,37 @@ export function RestaurantScreen({ id, safety, cart, disabled, error, onQuantity
   const blocked = dishes.filter((d) => !d.can_order);
   const shown = can.filter((d) => d.name.toLowerCase().includes(search.trim().toLowerCase())).sort(SORTS[sort]);
   const inCart = new Map(cart.items.map((i) => [i.dish_id, i.quantity]));
+  const groupUrl = groupCode && typeof window !== "undefined" ? `${window.location.origin}/group/${groupCode}` : "";
+
+  const startGroup = async () => {
+    setGroupBusy(true);
+    setGroupError("");
+    try {
+      const created = await api<{ code: string }>("/api/group", "POST", { restaurant_id: r.id });
+      setGroupCode(created.code);
+    } catch (e) {
+      setGroupError((e as Error).message);
+    } finally {
+      setGroupBusy(false);
+    }
+  };
+
+  const copyLink = async () => {
+    if (!groupUrl) return;
+    await navigator.clipboard?.writeText(groupUrl).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const shareLink = async () => {
+    if (!groupUrl) return;
+    if (navigator.share) {
+      await navigator.share({ title: `Group order from ${r.name}`, url: groupUrl }).catch(() => {});
+    } else {
+      await copyLink();
+    }
+  };
+
   return (
     <div className="restaurant">
       <header>
@@ -49,6 +85,24 @@ export function RestaurantScreen({ id, safety, cart, disabled, error, onQuantity
         <Rating value={r.rating} />
       </header>
       {!r.is_open && <p className="notice">{r.name} is closed now and can&apos;t take orders.</p>}
+      <div className="group-banner">
+        {!groupCode ? (
+          <button type="button" className="secondary" disabled={!r.is_open || groupBusy} onClick={startGroup}>
+            {groupBusy ? "Starting group order…" : "Start a group order"}
+          </button>
+        ) : (
+          <div className="group-share">
+            <p><strong>Group order link ready.</strong> Share it with friends so they can add dishes.</p>
+            <div className="group-share-actions">
+              <input type="text" readOnly value={groupUrl} aria-label="Group order link" onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" className="secondary" onClick={copyLink}>{copied ? "Copied" : "Copy"}</button>
+              <button type="button" className="secondary" onClick={shareLink}>Share</button>
+              <Link href={`/group/${groupCode}`} className="primary">Open group</Link>
+            </div>
+          </div>
+        )}
+        {groupError && <p className="error" role="alert">{groupError}</p>}
+      </div>
       <div className="filters">
         <label className="filter"><span className="sr-only">Search this menu</span><input type="search" value={search} placeholder="Search this menu" onChange={(e) => setSearch(e.target.value)} /></label>
         <label className="filter">Sort by <select value={sort} onChange={(e) => setSort(e.target.value)}>{Object.keys(SORTS).map((s) => <option key={s}>{s}</option>)}</select></label>

@@ -127,3 +127,32 @@ export const chats = pgTable("chats", {
   /** The confirmation id behind the bill shown in the last reply, waiting for the user's yes. */
   pendingConfirmation: text("pending_confirmation"),
 });
+
+export const groupOrders = pgTable("group_orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: text("code").notNull().unique(),
+  hostId: uuid("host_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id").notNull().references(() => restaurants.id, { onDelete: "cascade" }),
+  status: text("status").$type<"open" | "closed">().notNull().default("open"),
+  createdAt: at("created_at").notNull().defaultNow(),
+  expiresAt: at("expires_at").notNull(),
+}, (t) => [index("group_orders_host_idx").on(t.hostId)]);
+
+export const groupMembers = pgTable("group_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  groupId: uuid("group_id").notNull().references(() => groupOrders.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  diet: text("diet").$type<Diet>().notNull(),
+  allergens: text("allergens").array().$type<Allergen[]>().notNull(),
+  tokenHash: text("token_hash").notNull(),
+  createdAt: at("created_at").notNull().defaultNow(),
+}, (t) => [index("group_members_group_idx").on(t.groupId, t.tokenHash)]);
+
+export const groupItems = pgTable("group_items", {
+  memberId: uuid("member_id").notNull().references(() => groupMembers.id, { onDelete: "cascade" }),
+  dishId: text("dish_id").notNull().references(() => dishes.id, { onDelete: "cascade" }),
+  quantity: integer("quantity").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.memberId, t.dishId] }),
+  check("group_items_quantity_positive", sql`${t.quantity} > 0`),
+]);

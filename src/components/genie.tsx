@@ -49,7 +49,9 @@ export function Genie({ name, diet, allergens, city, address, initialMessages, i
   const busy = status === "submitted" || status === "streaming";
 
   // The restaurant being viewed is in the address, so the browser's Back button closes it.
-  const restaurantId = useSearchParams().get("restaurant");
+  const searchParams = useSearchParams();
+  const restaurantId = searchParams.get("restaurant");
+  const showBillParam = searchParams.get("showBill") === "1";
   const openRestaurant = (id: string) => { quiet(); setCartError(""); window.history.pushState(null, "", `/?restaurant=${id}`); main.current?.scrollTo(0, 0); };
   const closeRestaurant = () => window.history.pushState(null, "", "/");
   const main = useRef<HTMLDivElement>(null);
@@ -86,6 +88,16 @@ export function Genie({ name, diet, allergens, city, address, initialMessages, i
     const reply = messages.at(-1);
     if (reply?.role === "assistant" && !error) speak(spokenReply(reply), () => listenAgain.current());
   }, [busy, messages, error]);
+
+  const sentBillRef = useRef(false);
+  useEffect(() => {
+    if (showBillParam && !sentBillRef.current && initialCart.items.length > 0 && !busy) {
+      sentBillRef.current = true;
+      window.history.replaceState(null, "", "/");
+      void sendMessage({ text: "Show me the bill" });
+      setAtHome(false);
+    }
+  }, [showBillParam, initialCart.items.length, busy, sendMessage]);
 
   const send = (text: string) => {
     if (!text.trim() || busy) return;
