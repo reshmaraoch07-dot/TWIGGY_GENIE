@@ -267,7 +267,7 @@ AI was used in two ways: inside the product, and to build it.
 | Evaluation | Claude Code wrote the runner and scorer. Results are scored by code against the dataset, not by an AI | Failures and earlier runs are reported as they happened |
 | Research, planning, testing, debugging | Claude | |
 | Building, fixing, debugging | Antigravity | |
-| Writing tests, improving code, documentation | Github Copilot | |
+| Writing tests, improving code, documentation | GitHub Copilot | |
 
 ## Known limits
 
