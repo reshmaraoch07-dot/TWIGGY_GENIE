@@ -102,6 +102,9 @@ export async function placeOrder(db: Db, userId: string, confirmationId: string,
 }
 
 function orderView(order: typeof orders.$inferSelect, restaurantName: string, now: Date) {
+  const paymentStatus: "PAY_ON_DELIVERY" | "PAID" | "REFUNDED" = order.paidAt
+    ? (order.cancelledAt ? "REFUNDED" : "PAID")
+    : "PAY_ON_DELIVERY";
   return {
     order_id: order.id,
     restaurant: { id: order.restaurantId, name: restaurantName },
@@ -110,6 +113,7 @@ function orderView(order: typeof orders.$inferSelect, restaurantName: string, no
     delivery_address: order.address,
     eta_minutes: order.prepMinutes + order.travelMinutes,
     placed_at: order.placedAt.toISOString(),
+    payment: { method: order.paymentMethod ?? null, status: paymentStatus },
     ...simulate(order, now),
   };
 }

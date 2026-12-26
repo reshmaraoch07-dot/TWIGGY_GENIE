@@ -1,13 +1,17 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DELETE as deleteCart, GET as getCart, POST as postCart } from "@/app/api/cart/route";
+import { POST as payOrderRoute } from "@/app/api/orders/[id]/pay/route";
 import { nearestCity } from "@/components/location";
 import { DISHES } from "@/components/photos";
 import { suggestionsFor } from "@/components/suggestions";
 import { clearWeatherCache, weatherForCity } from "@/components/weather";
 import { createEvalUser } from "@/server/auth";
+import { addToCart } from "@/server/cart";
 import { createLocalDb, type Db } from "@/server/db";
 import { CITY_CENTRES } from "@/server/domain";
-import { evalProfileSchema } from "@/server/validation";
+import { cancelOrder, placeOrder, previewOrder } from "@/server/orders";
+import { payOrder } from "@/server/payments";
+import { addToCartSchema, evalProfileSchema } from "@/server/validation";
 
 const all = new Set(DISHES);
 
@@ -129,5 +133,72 @@ describe("weather suggestions", () => {
     const cool = suggestionsFor(evening, all, false, { temperature: 16, weatherCode: 0 });
     expect(cool.phrase).toBe("for a cool evening");
     expect(cool.dishes[0]).toBe("Butter Chicken");
+  });
+});
+
+describe("demo payments", () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await createLocalDb();
+    (globalThis as { __twiggyDb?: unknown }).__twiggyDb = db;
+  });
+
+  const makeAccount = () => createEvalUser(db, evalProfileSchema.parse({ diet: "nonveg", allergens: [], city: "Bengaluru", budget: 500 }));
+
+  async function placeSampleOrder() {
+    const { user, token } = await makeAccount();
+    await addToCart(db, user, addToCartSchema.parse({ dish_id: "D0008", quantity: 1 }));
+    const preview = await previewOrder(db, user.id);
+    const placed = await placeOrder(db, user.id, preview.confirmation_id);
+    if (!placed.placed) throw new Error("Expected order to be placed");
+    expect(placed.order.payment).toEqual({ method: null, status: "PAY_ON_DELIVERY" });
+    return { user, token, orderId: placed.order.order_id };
+  }
+
+  it("pays an order via POST /api/orders/[id]/pay and rejects paying twice", async () => {
+    const { token, orderId } = await placeSampleOrder();
+    const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+
+    const res = await payOrderRoute(
+      new Request(`http://localhost/api/orders/${orderId}/pay`, { method: "POST", headers, body: JSON.stringify({ method: "upi" }) }),
+      { params: Promise.resolve({ id: orderId }) },
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ order_id: orderId, payment: { method: "upi", status: "PAID" } });
+
+    const again = await payOrderRoute(
+      new Request(`http://localhost/api/orders/${orderId}/pay`, { method: "POST", headers, body: JSON.stringify({ method: "card" }) }),
+      { params: Promise.resolve({ id: orderId }) },
+    );
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ error: { code: "ALREADY_PAID" } });
+  });
+
+  it("returns ORDER_NOT_FOUND when another user tries to pay", async () => {
+    const { orderId } = await placeSampleOrder();
+    const other = await makeAccount();
+    await expect(payOrder(db, other.user.id, orderId, "card")).rejects.toMatchObject({ code: "ORDER_NOT_FOUND", status: 404 });
+  });
+
+  it("refuses payment for a cancelled order", async () => {
+    const { user, orderId } = await placeSampleOrder();
+    await cancelOrder(db, user.id, orderId);
+    await expect(payOrder(db, user.id, orderId, "upi")).rejects.toMatchObject({ code: "ORDER_CANCELLED", status: 409 });
+  });
+
+  it("marks a paid order as REFUNDED when cancelled", async () => {
+    const { user, orderId } = await placeSampleOrder();
+    const paid = await payOrder(db, user.id, orderId, "card");
+    expect(paid.payment).toEqual({ method: "card", status: "PAID" });
+
+    const cancelled = await cancelOrder(db, user.id, orderId);
+    expect(cancelled.status).toBe("CANCELLED");
+    expect(cancelled.payment).toEqual({ method: "card", status: "REFUNDED" });
+  });
+
+  it("still refuses to place an order without a valid confirmation id", async () => {
+    const { user } = await makeAccount();
+    await addToCart(db, user, addToCartSchema.parse({ dish_id: "D0008", quantity: 1 }));
+    await expect(placeOrder(db, user.id, "conf_invalid")).rejects.toMatchObject({ code: "CONFIRMATION_INVALID", status: 409 });
   });
 });

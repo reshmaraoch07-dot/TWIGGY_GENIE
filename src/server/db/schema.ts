@@ -97,6 +97,8 @@ export const orders = pgTable("orders", {
   travelMinutes: integer("travel_minutes").notNull(),
   placedAt: at("placed_at").notNull(),
   cancelledAt: at("cancelled_at"),
+  paymentMethod: text("payment_method").$type<"upi" | "card">(),
+  paidAt: at("paid_at"),
 }, (t) => [index("orders_user_idx").on(t.userId, t.placedAt)]);
 
 /** Permission to place one specific cart, once, before it expires. */

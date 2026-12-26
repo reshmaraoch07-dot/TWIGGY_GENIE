@@ -237,6 +237,10 @@ button.filter:hover { background: var(--grey); }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; }
 .status span { color: var(--soft); }
 .status .link { margin-left: auto; }
+.pay-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.pay-row .secondary { min-height: 44px; padding: .25rem 1.25rem; }
+.pay-methods { margin-bottom: 1.25rem; }
+.pay-methods legend { font-weight: 600; }
 .empty { display: grid; justify-items: start; gap: 1.25rem; margin-top: 1rem; max-width: 30rem; }
 
 /* Cart */

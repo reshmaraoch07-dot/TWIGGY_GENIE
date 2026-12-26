@@ -113,3 +113,7 @@ export const placeOrderSchema = z.object({
   confirmation_id: z.string().min(1).max(100)
     .describe("The id from preview_order. Send it only after the user has seen that preview and said yes."),
 });
+
+export const payOrderSchema = z.object({
+  method: z.enum(["upi", "card"]),
+});

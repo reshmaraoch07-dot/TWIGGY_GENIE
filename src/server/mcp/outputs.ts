@@ -76,6 +76,10 @@ export const orderOutput = z.object({
   history: z.array(z.object({ status, at: z.string() })),
   can_cancel: z.boolean(),
   simulated_delivery_at: z.string().nullable().describe("The simulator runs faster than real life."),
+  payment: z.object({
+    method: z.enum(["upi", "card"]).nullable(),
+    status: z.enum(["PAY_ON_DELIVERY", "PAID", "REFUNDED"]),
+  }),
 });
 
 export const placeOutput = z.object({

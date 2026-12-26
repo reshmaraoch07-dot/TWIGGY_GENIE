@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, rupees, type Order } from "./api";
 import { Food, FoodIcon } from "./food";
 import { Icon } from "./icons";
@@ -61,9 +61,20 @@ const STEPS = [
   ["PLACED", "Placed"], ["ACCEPTED", "Accepted"], ["PREPARING", "Being prepared"], ["OUT_FOR_DELIVERY", "On its way"], ["DELIVERED", "Delivered"],
 ] as const;
 
+const PAYMENT_LABELS: Record<Order["payment"]["status"], string> = {
+  PAY_ON_DELIVERY: "Pay on delivery",
+  PAID: "Paid",
+  REFUNDED: "Refunded",
+};
+
 export function OrderCard({ initial }: { initial: Order }) {
   const [order, setOrder] = useState(initial);
   const [error, setError] = useState("");
+  const [method, setMethod] = useState<"upi" | "card">("upi");
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
+  const payDialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const cancelled = order.status === "CANCELLED";
   const ended = order.status === "DELIVERED" || cancelled;
 
@@ -79,8 +90,22 @@ export function OrderCard({ initial }: { initial: Order }) {
     try { setOrder(await api<Order>(`/api/orders/${order.order_id}/cancel`, "POST")); } catch (e) { setError((e as Error).message); }
   };
 
+  const pay = async () => {
+    setPaying(true);
+    setPayError("");
+    try {
+      setOrder(await api<Order>(`/api/orders/${order.order_id}/pay`, "POST", { method }));
+      payDialog.current?.close();
+    } catch (e) {
+      setPayError((e as Error).message);
+    } finally {
+      setPaying(false);
+    }
+  };
+
   const reached = STEPS.findIndex(([status]) => status === order.status);
   const dish = order.items[0]?.name ?? "";
+  const canPay = order.payment.status === "PAY_ON_DELIVERY" && !ended;
   return (
     <section className="order card" data-ended={ended || undefined} aria-label={`Order from ${order.restaurant.name}`}>
       <header><FoodIcon dish={dish} /><h2>{order.restaurant.name}</h2><strong className="num">{rupees(order.total)}</strong></header>
@@ -90,10 +115,31 @@ export function OrderCard({ initial }: { initial: Order }) {
         <p className="status" role="status">
           <strong>{cancelled ? "Cancelled" : STEPS[reached]?.[1]}</strong>
           {!ended && <span>about {order.eta_minutes} minutes in all</span>}
-          {order.can_cancel && <button className="link" onClick={cancel}>Cancel order</button>}
+          {order.can_cancel && <button type="button" className="link" onClick={cancel}>Cancel order</button>}
         </p>
+        <div className="pay-row">
+          <span className="muted">{PAYMENT_LABELS[order.payment.status]}</span>
+          {canPay && <button type="button" className="secondary" onClick={() => { setPayError(""); payDialog.current?.showModal(); }}>Pay now</button>}
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
+      <dialog ref={payDialog} className="ask-dialog panel" aria-labelledby={titleId}
+        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        <h2 id={titleId}>Pay {rupees(order.total)}</h2>
+        <p>Demo payment. No real money is taken.</p>
+        <fieldset className="pay-methods">
+          <legend>Payment method</legend>
+          <div className="chips">
+            <label className="chip"><input type="radio" name={`method-${order.order_id}`} value="upi" checked={method === "upi"} onChange={() => setMethod("upi")} />UPI</label>
+            <label className="chip"><input type="radio" name={`method-${order.order_id}`} value="card" checked={method === "card"} onChange={() => setMethod("card")} />Card</label>
+          </div>
+        </fieldset>
+        {payError && <p className="error" role="alert">{payError}</p>}
+        <div className="actions">
+          <button type="button" className="primary" disabled={paying} onClick={pay}>{paying ? "Paying…" : `Pay ${rupees(order.total)}`}</button>
+          <button type="button" className="secondary" disabled={paying} onClick={() => payDialog.current?.close()}>Pay on delivery instead</button>
+        </div>
+      </dialog>
     </section>
   );
 }
