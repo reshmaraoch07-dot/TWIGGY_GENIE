@@ -2,7 +2,8 @@ import type { viewCart } from "@/server/cart";
 import type { trackOrder } from "@/server/orders";
 
 export type Cart = Awaited<ReturnType<typeof viewCart>>;
-export type Order = Awaited<ReturnType<typeof trackOrder>>;
+type BaseOrder = Awaited<ReturnType<typeof trackOrder>>;
+export type Order = Omit<BaseOrder, "payment"> & { payment?: BaseOrder["payment"] };
 
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 

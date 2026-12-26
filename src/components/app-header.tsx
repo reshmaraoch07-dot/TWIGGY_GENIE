@@ -63,10 +63,17 @@ export function AppHeader({ city, address = "", cartCount, onHome, voice, childr
           setLocationError(`We don't deliver there yet. The nearest city we serve is ${result.nearest}, which is over 50 km away.`);
           return;
         }
+        if (result.city !== selectedCity) {
+          setDraftAddress(result.city === city ? address : "");
+        }
         setSelectedCity(result.city);
         setCoords(point);
         setCoordsCity(result.city);
-        setLocationNote(`Located in ${result.city}. Enter your delivery address below.`);
+        setLocationNote(
+          result.city === city
+            ? `Located in ${result.city}.`
+            : `Located in ${result.city}. Enter your delivery address in ${result.city} below.`,
+        );
       },
       (err) => {
         setLocating(false);
@@ -159,6 +166,9 @@ export function AppHeader({ city, address = "", cartCount, onHome, voice, childr
                   <label key={c} className="chip">
                     <input type="radio" name="city" value={c} checked={selectedCity === c}
                       onChange={() => {
+                        if (c !== selectedCity) {
+                          setDraftAddress(c === city ? address : "");
+                        }
                         setSelectedCity(c);
                         if (c !== coordsCity) setCoords(undefined);
                       }} />
@@ -168,8 +178,9 @@ export function AppHeader({ city, address = "", cartCount, onHome, voice, childr
               </div>
             </fieldset>
             <label>
-              Delivery address
+              Delivery address{selectedCity !== city ? ` in ${selectedCity}` : ""}
               <textarea name="address" rows={2} autoComplete="street-address" minLength={5} maxLength={300}
+                placeholder={selectedCity !== city ? `Enter your delivery address in ${selectedCity}` : undefined}
                 value={draftAddress} onChange={(e) => setDraftAddress(e.target.value)} required />
             </label>
             {cityChangedWithCart && (

@@ -45,12 +45,12 @@ export function GroupOrder({ initial }: { initial: GroupView }) {
   }, [group.code]);
 
   useEffect(() => {
-    if (!group.is_host || group.status !== "open") return;
+    if (group.status !== "open") return;
     const timer = setInterval(refresh, 5000);
     const onVisible = () => { if (!document.hidden) void refresh(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [group.is_host, group.status, refresh]);
+  }, [group.status, refresh]);
 
   const join = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -76,6 +76,18 @@ export function GroupOrder({ initial }: { initial: GroupView }) {
     setError("");
     try {
       setGroup(await api<GroupView>(`/api/group/${group.code}/items`, "POST", { dish_id, quantity }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeMemberDish = async (member_id: string, dish_id: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      setGroup(await api<GroupView>(`/api/group/${group.code}/items`, "DELETE", { member_id, dish_id }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -141,6 +153,7 @@ export function GroupOrder({ initial }: { initial: GroupView }) {
       {group.is_host && group.status === "open" && (
         <section className="group-share" aria-label="Share group link">
           <p>Share this link with friends. Updates appear every 5 seconds.</p>
+          <p>Add your own dishes from <Link href={`/?restaurant=${group.restaurant.id}`}>the restaurant&apos;s menu</Link>. They&apos;ll join the same order.</p>
           <div className="group-share-actions">
             <input type="text" readOnly value={shareUrl} aria-label="Group order link" onFocus={(e) => e.currentTarget.select()} />
             <button type="button" className="secondary" onClick={copyLink}>{copied ? "Copied" : "Copy"}</button>
@@ -212,7 +225,15 @@ export function GroupOrder({ initial }: { initial: GroupView }) {
               <strong>{m.name}</strong>
               {m.items.length === 0 ? <span className="muted">No dishes yet</span> : (
                 <ul className="lines">{m.items.map((i) => (
-                  <li key={i.dish_id}><span>{i.quantity} × {i.name}</span><span className="num">{rupees(i.line_total)}</span></li>
+                  <li key={i.dish_id} className="group-item-row">
+                    <span>{i.quantity} × {i.name}</span>
+                    <span className="num">{rupees(i.line_total)}</span>
+                    {group.is_host && group.status === "open" && (
+                      <button type="button" className="link" disabled={busy}
+                        aria-label={`Remove ${i.name} for ${m.name}`}
+                        onClick={() => removeMemberDish(m.id, i.dish_id)}>Remove</button>
+                    )}
+                  </li>
                 ))}</ul>
               )}
             </li>

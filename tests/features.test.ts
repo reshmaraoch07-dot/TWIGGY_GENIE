@@ -1,7 +1,11 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DELETE as deleteCart, GET as getCart, POST as postCart } from "@/app/api/cart/route";
 import { POST as payOrderRoute } from "@/app/api/orders/[id]/pay/route";
+import type { Order } from "@/components/api";
 import { nearestCity } from "@/components/location";
+import { OrderCard } from "@/components/order-cards";
 import { DISHES } from "@/components/photos";
 import { suggestionsFor } from "@/components/suggestions";
 import { clearWeatherCache, weatherForCity } from "@/components/weather";
@@ -200,5 +204,26 @@ describe("demo payments", () => {
     const { user } = await makeAccount();
     await addToCart(db, user, addToCartSchema.parse({ dish_id: "D0008", quantity: 1 }));
     await expect(placeOrder(db, user.id, "conf_invalid")).rejects.toMatchObject({ code: "CONFIRMATION_INVALID", status: 409 });
+  });
+
+  it("renders an OrderCard for an old order without payment", () => {
+    const oldOrder: Order = {
+      order_id: "ord_legacy",
+      restaurant: { id: "R001", name: "Chaat Hub 1" },
+      items: [{ dish_id: "D0008", name: "Idli Sambar", unit_price: 120, quantity: 1, line_total: 120 }],
+      total: 120,
+      delivery_address: "12 MG Road, Bengaluru",
+      eta_minutes: 25,
+      placed_at: new Date().toISOString(),
+      status: "PLACED",
+      history: [{ status: "PLACED", at: new Date().toISOString() }],
+      can_cancel: true,
+      simulated_delivery_at: null,
+    };
+    const html = renderToStaticMarkup(createElement(OrderCard, { initial: oldOrder }));
+    expect(html).toContain("Chaat Hub 1");
+    expect(html).not.toContain("Pay now");
+    expect(html).not.toContain("Pay on delivery");
+    expect(html).not.toContain("Paid");
   });
 });

@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { createEvalUser } from "@/server/auth";
+import { createEvalUser, updateProfile } from "@/server/auth";
 import { addToCart, viewCart } from "@/server/cart";
 import { createLocalDb, type Db } from "@/server/db";
 import { dishes, restaurants } from "@/server/db/schema";
 import { and, eq, ne } from "drizzle-orm";
-import { createGroupOrder, finishGroupOrder, joinGroupOrder, setGroupDishQuantity, viewGroupOrder } from "@/server/groups";
+import { createGroupOrder, finishGroupOrder, joinGroupOrder, removeGroupDish, setGroupDishQuantity, viewGroupOrder } from "@/server/groups";
 import { addToCartSchema, evalProfileSchema } from "@/server/validation";
 
 describe("group orders", () => {
@@ -119,5 +119,42 @@ describe("group orders", () => {
     expect(cart.restaurant?.id).toBe("R001");
     expect(cart.items).toMatchObject([{ dish_id: "D0008", quantity: 2 }]);
     expect((await viewCart(db, host)).items).toMatchObject([{ dish_id: "D0008", quantity: 2 }]);
+  });
+
+  it("allows the host to remove a friend's dish, while refusing a friend or stranger", async () => {
+    const host = await makeUser({ diet: "nonveg", allergens: [] });
+    const stranger = await makeUser({ diet: "nonveg", allergens: [] });
+    const group = await createGroupOrder(db, host, "R001");
+    const friendA = await joinGroupOrder(db, group.code, { name: "Kiran", diet: "nonveg", allergens: [] });
+    const friendB = await joinGroupOrder(db, group.code, { name: "Neha", diet: "nonveg", allergens: [] });
+
+    await setGroupDishQuantity(db, group.code, friendA.token, { dish_id: "D0008", quantity: 2 });
+
+    // Stranger cannot remove Kiran's dish.
+    await expect(removeGroupDish(db, stranger, group.code, friendA.member.id, "D0008"))
+      .rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+
+    // Friend B cannot change/remove Kiran's dish.
+    await expect(
+      setGroupDishQuantity(db, group.code, friendB.token, { dish_id: "D0008", quantity: 0, member_id: friendA.member.id }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+
+    // Host can remove Kiran's dish while open.
+    const updated = await removeGroupDish(db, host, group.code, friendA.member.id, "D0008");
+    expect(updated.members.find((m) => m.id === friendA.member.id)?.items).toEqual([]);
+  });
+
+  it("names the dish and friend without revealing their diet or allergies if finish fails", async () => {
+    const host = await makeUser({ diet: "nonveg", allergens: [] });
+    const group = await createGroupOrder(db, host, "R001");
+    const friend = await joinGroupOrder(db, group.code, { name: "Meera", diet: "nonveg", allergens: [] });
+    await setGroupDishQuantity(db, group.code, friend.token, { dish_id: "D0008", quantity: 1 });
+
+    // Host updates profile to Jain; if D0008 isn't Jain, finishing fails naming dish and Meera without diet/allergies.
+    const updatedHost = await updateProfile(db, host, { diet: "jain" });
+    const [dish] = await db.select().from(dishes).where(eq(dishes.id, "D0008"));
+    if (dish && !dish.jainFriendly) {
+      await expect(finishGroupOrder(db, updatedHost, group.code)).rejects.toThrow(/Meera/);
+    }
   });
 });

@@ -66,7 +66,7 @@ small { display: block; font-size: .875rem; font-weight: 400; }
 /* Header and menu, shared by every page */
 .app-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; min-height: 64px; }
 .header-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: .75rem; }
-.city { display: flex; align-items: center; gap: .375rem; min-height: 44px; padding: 0 .5rem; text-decoration: none; font-weight: 600; }
+.city { display: flex; align-items: center; gap: .375rem; min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; font-weight: 600; }
 .city:hover { text-decoration: underline; }
 .menu { display: flex; gap: 2px; padding: 4px; border-radius: 99px; background: var(--ink); color: var(--white); }
 .menu .menu-voice { display: none; }
@@ -251,6 +251,9 @@ button.filter:hover { background: var(--grey); }
 .group-summary { display: grid; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
 .group-members { display: grid; gap: 1rem; }
 .group-members > li { display: grid; gap: .375rem; padding: .875rem 1rem; border-radius: 18px; background: var(--grey); }
+.group-item-row { display: flex; align-items: center; gap: .75rem; }
+.group-item-row > span:first-child { flex: 1; }
+.group-item-row .link { min-height: 44px; }
 .empty { display: grid; justify-items: start; gap: 1.25rem; margin-top: 1rem; max-width: 30rem; }
 
 /* Cart */

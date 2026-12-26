@@ -78,7 +78,7 @@ Requires **Node.js 22 or newer**.
    | --- | --- |
    | `DATABASE_URL` | Optional in development. Leave empty to use a local embedded Postgres database (PGlite) stored in `.data/postgres`. Required on Vercel / Neon deployments. |
    | `GOOGLE_GENERATIVE_AI_API_KEY` | Runs Genie (default model `gemini-3.5-flash-lite`). |
-   | `GROQ_API_KEY` | Gives better voice recognition (Whisper) and backup AI models (`openai/gpt-oss-120b` and `llama-3.3-70b-versatile`) alongside the Google key. |
+   | `GROQ_API_KEY` | Gives better voice recognition (Whisper) and backup AI models (`openai/gpt-oss-120b` and `openai/gpt-oss-20b`) alongside the Google key. |
    | `OPENROUTER_API_KEY` | Enables OpenRouter (also set `GENIE_MODEL`). |
    | `GENIE_MODEL` | Optional model override. Required when using OpenRouter. |
    | `ORDER_SIM_SPEED` | Simulated cooking and travel minutes per real minute (default `20`). |

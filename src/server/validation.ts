@@ -134,6 +134,11 @@ export const setGroupItemSchema = z.object({
   member_id: z.string().uuid().optional(),
 });
 
+export const removeGroupItemSchema = z.object({
+  member_id: z.string().uuid(),
+  dish_id: z.string().min(1).max(20),
+});
+
 export const finishGroupSchema = z.object({
   replace_cart: z.boolean().default(false),
 });

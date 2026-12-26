@@ -272,8 +272,22 @@ export async function finishGroupOrder(
     const totalsByDish = new Map<string, number>();
 
     for (const { item, member, dish } of rows) {
-      assertSafe(hostEater, dish);
-      assertSafe({ diet: member.diet, allergens: member.allergens }, dish);
+      const hostBlock = findBlock(hostEater, dish);
+      if (hostBlock) {
+        throw new AppError(
+          hostBlock.code,
+          `${dish.name} (added by ${member.name}) can't be ordered because it doesn't match your profile.`,
+          422,
+        );
+      }
+      const friendBlock = findBlock({ diet: member.diet, allergens: member.allergens }, dish);
+      if (friendBlock) {
+        throw new AppError(
+          friendBlock.code,
+          `${dish.name} (added by ${member.name}) can't be ordered because it doesn't match ${member.name}'s food rules.`,
+          422,
+        );
+      }
       totalsByDish.set(dish.id, (totalsByDish.get(dish.id) ?? 0) + item.quantity);
     }
 
@@ -291,4 +305,28 @@ export async function finishGroupOrder(
 
     return viewCart(tx, host);
   });
+}
+
+export async function removeGroupDish(
+  db: Db,
+  host: User,
+  code: string,
+  memberId: string,
+  dishId: string,
+  now = new Date(),
+) {
+  const { group } = await loadGroupContext(db, code);
+  if (group.hostId !== host.id) {
+    throw new AppError("FORBIDDEN", "Only the host can remove another person's dish.", 403);
+  }
+  assertGroupOpen(group, now);
+
+  const [member] = await db.select().from(groupMembers)
+    .where(and(eq(groupMembers.id, memberId), eq(groupMembers.groupId, group.id)));
+  if (!member) {
+    throw new AppError("MEMBER_NOT_FOUND", "That person isn't in this group order.", 404);
+  }
+
+  await db.delete(groupItems).where(and(eq(groupItems.memberId, member.id), eq(groupItems.dishId, dishId)));
+  return viewGroupOrder(db, code, { viewerUserId: host.id, now });
 }

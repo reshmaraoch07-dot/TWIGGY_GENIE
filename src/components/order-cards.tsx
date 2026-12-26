@@ -61,7 +61,7 @@ const STEPS = [
   ["PLACED", "Placed"], ["ACCEPTED", "Accepted"], ["PREPARING", "Being prepared"], ["OUT_FOR_DELIVERY", "On its way"], ["DELIVERED", "Delivered"],
 ] as const;
 
-const PAYMENT_LABELS: Record<Order["payment"]["status"], string> = {
+const PAYMENT_LABELS: Record<"PAY_ON_DELIVERY" | "PAID" | "REFUNDED", string> = {
   PAY_ON_DELIVERY: "Pay on delivery",
   PAID: "Paid",
   REFUNDED: "Refunded",
@@ -105,7 +105,7 @@ export function OrderCard({ initial }: { initial: Order }) {
 
   const reached = STEPS.findIndex(([status]) => status === order.status);
   const dish = order.items[0]?.name ?? "";
-  const canPay = order.payment.status === "PAY_ON_DELIVERY" && !ended;
+  const canPay = order.payment?.status === "PAY_ON_DELIVERY" && !ended;
   return (
     <section className="order card" data-ended={ended || undefined} aria-label={`Order from ${order.restaurant.name}`}>
       <header><FoodIcon dish={dish} /><h2>{order.restaurant.name}</h2><strong className="num">{rupees(order.total)}</strong></header>
@@ -117,29 +117,33 @@ export function OrderCard({ initial }: { initial: Order }) {
           {!ended && <span>about {order.eta_minutes} minutes in all</span>}
           {order.can_cancel && <button type="button" className="link" onClick={cancel}>Cancel order</button>}
         </p>
-        <div className="pay-row">
-          <span className="muted">{PAYMENT_LABELS[order.payment.status]}</span>
-          {canPay && <button type="button" className="secondary" onClick={() => { setPayError(""); payDialog.current?.showModal(); }}>Pay now</button>}
-        </div>
+        {order.payment && (
+          <div className="pay-row">
+            <span className="muted">{PAYMENT_LABELS[order.payment.status]}</span>
+            {canPay && <button type="button" className="secondary" onClick={() => { setPayError(""); payDialog.current?.showModal(); }}>Pay now</button>}
+          </div>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      <dialog ref={payDialog} className="ask-dialog panel" aria-labelledby={titleId}
-        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
-        <h2 id={titleId}>Pay {rupees(order.total)}</h2>
-        <p>Demo payment. No real money is taken.</p>
-        <fieldset className="pay-methods">
-          <legend>Payment method</legend>
-          <div className="chips">
-            <label className="chip"><input type="radio" name={`method-${order.order_id}`} value="upi" checked={method === "upi"} onChange={() => setMethod("upi")} />UPI</label>
-            <label className="chip"><input type="radio" name={`method-${order.order_id}`} value="card" checked={method === "card"} onChange={() => setMethod("card")} />Card</label>
+      {canPay && (
+        <dialog ref={payDialog} className="ask-dialog panel" aria-labelledby={titleId}
+          onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+          <h2 id={titleId}>Pay {rupees(order.total)}</h2>
+          <p>Demo payment. No real money is taken.</p>
+          <fieldset className="pay-methods">
+            <legend>Payment method</legend>
+            <div className="chips">
+              <label className="chip"><input type="radio" name={`method-${order.order_id}`} value="upi" checked={method === "upi"} onChange={() => setMethod("upi")} />UPI</label>
+              <label className="chip"><input type="radio" name={`method-${order.order_id}`} value="card" checked={method === "card"} onChange={() => setMethod("card")} />Card</label>
+            </div>
+          </fieldset>
+          {payError && <p className="error" role="alert">{payError}</p>}
+          <div className="actions">
+            <button type="button" className="primary" disabled={paying} onClick={pay}>{paying ? "Paying…" : `Pay ${rupees(order.total)}`}</button>
+            <button type="button" className="secondary" disabled={paying} onClick={() => payDialog.current?.close()}>Pay on delivery instead</button>
           </div>
-        </fieldset>
-        {payError && <p className="error" role="alert">{payError}</p>}
-        <div className="actions">
-          <button type="button" className="primary" disabled={paying} onClick={pay}>{paying ? "Paying…" : `Pay ${rupees(order.total)}`}</button>
-          <button type="button" className="secondary" disabled={paying} onClick={() => payDialog.current?.close()}>Pay on delivery instead</button>
-        </div>
-      </dialog>
+        </dialog>
+      )}
     </section>
   );
 }
