@@ -156,9 +156,17 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
     </form>
   );
 
+  const headerVoice = atHome
+    ? (voice.supported ? {
+      listening: voice.listening,
+      disabled: busy || voice.checking,
+      onToggle: () => (voice.listening ? voice.keep() : voice.start(language, input)),
+    } : null)
+    : undefined;
+
   return (
     <div className="app" data-view={atHome ? "home" : "chat"} data-cart={count > 0 || undefined}>
-      <AppHeader city={city} onHome={() => setAtHome(true)}>{cartButton}</AppHeader>
+      <AppHeader city={city} onHome={() => setAtHome(true)} voice={headerVoice}>{cartButton}</AppHeader>
 
       <main className="main" ref={main}>
         {atHome ? <>
