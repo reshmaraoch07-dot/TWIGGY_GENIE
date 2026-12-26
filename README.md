@@ -265,6 +265,9 @@ AI was used in two ways: inside the product, and to build it.
 | Voice | Claude Code built it | We found that it stopped at the first pause, and chose how sending, waiting and volume should work |
 | Reply failures | Claude Code found the causes and fixed them | We reported them from using the app |
 | Evaluation | Claude Code wrote the runner and scorer. Results are scored by code against the dataset, not by an AI | Failures and earlier runs are reported as they happened |
+| Research, planning, testing, debugging | Claude | |
+| Building, fixing, debugging | Antigravity | |
+| Writing tests, improving code, documentation | Github Copilot | |
 
 ## Known limits
 
