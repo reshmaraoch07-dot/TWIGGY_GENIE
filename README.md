@@ -1,6 +1,6 @@
 # TWIGGY
 
-TWIGGY is a food-ordering app that works by talking to an AI assistant. You tell it what you want, such as "something spicy and vegetarian under ₹300, no peanuts", and it searches restaurants, fills your cart, shows the final bill, and waits for your "yes" before placing the order. All safety rules—diets, allergies, closed restaurants, delivery areas, and confirmations—are enforced in server code, not just by the AI. No real food or money is involved; order progress is simulated from the clock.
+TWIGGY is a food-ordering app that works by talking to an AI assistant. You tell it what you want, such as "something spicy and vegetarian under ₹300, no peanuts", and it searches restaurants, fills your cart, shows the final bill, and waits for your "yes" before placing the order—or you can share a group order link so friends add dishes that still respect everyone's food rules. All safety rules—diets, allergies, closed restaurants, delivery areas, and confirmations—are enforced in server code, not just by the AI. No real food or money is involved; order progress is simulated from the clock, and payments are a demo.
 
 For how the parts fit together and where each safety rule is enforced, see [ARCHITECTURE.md](./ARCHITECTURE.md).
 
@@ -36,8 +36,9 @@ Use these on the live website, or sign up with any email address. They are share
 | G3 Live order tracking in the chat (SSE) | Done | `src/app/api/orders/[id]/events` |
 | Bonus: voice in and out | Done. Tested with real voices | `src/components/voice.ts`, `speak.ts` |
 | Bonus: Hinglish, and Hindi | Done | `src/server/agent/language.ts` |
-| Bonus: suggestions by time of day | Done. Weather isn't used | `src/components/suggestions.ts` |
-| Bonus: group orders | Not built | |
+| Bonus: suggestions by time of day and weather | Done | `src/components/suggestions.ts`, `weather.ts` |
+| Bonus: group orders | Done | `src/server/groups.ts` |
+| Bonus: demo payments | Done | `src/server/payments.ts` |
 
 ## What it can do
 
@@ -229,15 +230,15 @@ Authorization: Bearer <token>
 
 | Measure | First run, 23 Dec (40 cases) | Current code, 26 Dec (60 cases) |
 | --- | --- | --- |
-| Task success | 32 of 40 (80%) | **59 of 60 (98%)** |
+| Task success | 32 of 40 (80%) | **60 of 60 (100%)** |
 | Constraint violations | 0 | **0** |
-| Average tool calls per request | 2.3 | 1.9 |
-| Time per reply | 10.6 s average, 25.4 s p95 | 1.4 s average, 3.1 s p95 |
-| Time per request (all replies) | 14.3 s average | 2.1 s average |
-| AI cost per request | $0.00305 | $0.00248 |
-| AI cost, whole run | $0.1218 | $0.1491 (4,66,105 tokens in, 3,699 out) |
+| Average tool calls per request | 2.3 | 1.8 |
+| Time per reply | 10.6 s average, 25.4 s p95 | 4.5 s average, 15.5 s p95 |
+| Time per request (all replies) | 14.3 s average | 6.9 s average |
+| AI cost per request | $0.00305 | $0.00245 |
+| AI cost, whole run | $0.1218 | $0.1470 (4,59,591 tokens in, 3,636 out) |
 
-**The one failure** is #25, "make it two" with an empty cart: Genie said to add a dish first, instead of asking which one. Nothing wrong was added or ordered.
+All 60 cases passed with 0 constraint violations (1 tool call was refused by our code).
 
 The model is `gemini-3.5-flash-lite`, without the backup models. Costs use standard paid prices ($0.30 in, $2.50 out per million tokens), even though the run used the free plan. Times leave out waiting for rate limits. If the AI service goes silent or breaks off, the script asks it again, up to 3 times in all, where the app would switch to a backup; that wasn't needed in this run. Every reply is in the [full report](./evals/results/gemini-3.5-flash-lite.md), and the [first run](./evals/results/before-fixes/gemini-3.5-flash-lite.md) is kept for comparison.
 
@@ -267,8 +268,9 @@ AI was used in two ways: inside the product, and to build it.
 
 | Part | How AI was used | What we decided or checked |
 | --- | --- | --- |
-| Commerce API, MCP server, Genie | Claude Code wrote the code and tests | Scope, stack and what to leave out (group orders) |
+| Commerce API, MCP server, Genie | Claude Code wrote the code and tests | Scope and stack |
 | Design | Claude Code built the initial design, and Antigravity built the cream and orange redesign | We chose the direction from several options and our own reference images |
+| Location picker, weather suggestions, demo payments, group orders | Antigravity built the code, UI, migrations and tests | Directed and verified against local and test suites |
 | Voice | Claude Code built it | We found that it stopped at the first pause, and chose how sending, waiting and volume should work |
 | Reply failures | Claude Code found the causes and fixed them | We reported them from using the app |
 | Evaluation | Claude Code wrote the runner and scorer. Results are scored by code against the dataset, not by an AI | Failures and earlier runs are reported as they happened |
@@ -278,7 +280,9 @@ AI was used in two ways: inside the product, and to build it.
 
 ## Known limits
 
-- **Typecheck & tests:** `npm run typecheck`, `npm test` (`287/287` tests) and `npm run build` all pass. Separate local checks also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`308/308` tests across 9 test files) and `npm run build` all pass. Separate local checks also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts` or `npm test -- --fileParallelism=false`.
+- **Demo payments:** Payments are a demo and no real money moves.
+- **Group orders:** Group orders follow the host's food rules as well as each friend's, and group links last 3 hours.
 - **Limits given in chat:** Code reads allergies, diet and price limits from chat messages with word patterns, in English, Hinglish and some Hindi. An unusual phrasing can be missed, and then only the AI applies it. Saving an allergy in the profile is always the safest.
 - **Other AI assistants:** The server can require a valid confirmation ID, but it can't see whether another assistant really asked its user. It also only knows limits from that chat if the assistant sends them. In Genie, code checks both.
 - **Saved budget:** Going over the usual budget shows a warning but doesn't block the order. Only totals above ₹2,000 need a second yes.

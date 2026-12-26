@@ -10,7 +10,7 @@ flowchart LR
     AI --> MCP["MCP Server (/mcp, 8 tools)"]
     MCP --> API["Commerce Services (safety, cart, orders, catalog)"]
     API --> DB["Postgres Database (Neon or local PGlite)"]
-    U -.->|"REST API (signup, login, profile, cart, orders, SSE)"| API
+    U -.->|"REST API (signup, login, profile, cart, orders, pay, group, SSE)"| API
 ```
 
 Note: Inside the Genie web app, the AI agent connects to the MCP server using real MCP Streamable HTTP (`@modelcontextprotocol/client`) handled in-process via `handleMcp` so it does not depend on knowing its own public URL. External MCP clients connect over HTTPS to `/mcp` with a bearer token.
@@ -20,8 +20,8 @@ Note: Inside the Genie web app, the AI agent connects to the MCP server using re
 - **Web UI (`src/components/`, `src/app/`):** Provides signup, login, profile editing (diet, allergens, city, address, budget), MCP token creation with Claude Code and Cursor setup snippets (`connect.tsx`), the Genie chat interface, live cart panel, visible tool activity, bill confirmation card, and live order tracking cards.
 - **AI agent (`src/server/agent/`):** Loads the user's conversation from Postgres, fetches the user's city-level available and blocked dish list via `dishesInCity` (`catalog.ts`), detects reply language (`language.ts`), checks whether the user's latest message is a plain yes (`approval.ts`), sends compact tool summaries (`summaries.ts`) to keep token use low, enforces a reply timeout (`30_000` ms per AI call and `50_000` ms in total, converting silent aborts into a visible error message), hides `place_order` completely from the model (`tools.ts`), and uses deterministic code-written replies (`replies.ts`) for order confirmation, placement, ₹2,000 re-confirmation, and empty-cart corrections.
 - **MCP server (`src/server/mcp/`):** Exposes the 8 ordering tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) with Zod-validated input and output schemas. Requests require a bearer token (`Authorization: Bearer <token>`) and are bound strictly to that single user.
-- **Commerce services (`src/server/`):** Hold all business logic and safety enforcement—`auth.ts`, `safety.ts`, `catalog.ts`, `cart.ts`, `orders.ts`, `geo.ts`, `simulator.ts`, and `validation.ts`. REST routes under `src/app/api/` call the same services as the MCP tools.
-- **Database (`src/server/db/`):** Postgres via Drizzle ORM. Uses `DATABASE_URL` (e.g., Neon) in deployment, or an embedded local PGlite Postgres instance in `.data/postgres` for development. Tables: `users`, `tokens`, `login_failures`, `restaurants`, `dishes`, `carts`, `cart_items`, `orders`, `confirmations`, `rate_limits`, and `chats`.
+- **Commerce services (`src/server/`):** Hold all business logic and safety enforcement—`auth.ts`, `safety.ts`, `catalog.ts`, `cart.ts`, `orders.ts`, `payments.ts`, `groups.ts`, `geo.ts`, `simulator.ts`, and `validation.ts`. REST routes under `src/app/api/` call the same services as the MCP tools.
+- **Database (`src/server/db/`):** Postgres via Drizzle ORM. Uses `DATABASE_URL` (e.g., Neon) in deployment, or an embedded local PGlite Postgres instance in `.data/postgres` for development. Tables: `users`, `tokens`, `login_failures`, `restaurants`, `dishes`, `carts`, `cart_items`, `orders`, `confirmations`, `rate_limits`, `chats`, `group_orders`, `group_members`, and `group_items`.
 
 ## Data model
 
@@ -32,11 +32,16 @@ erDiagram
     users ||--o{ orders : places
     users ||--o{ confirmations : "is shown a bill"
     users ||--o| chats : "talks to Genie"
+    users ||--o{ group_orders : hosts
     carts ||--o{ cart_items : contains
     restaurants ||--o{ dishes : sells
     restaurants ||--o{ carts : "is chosen in"
     restaurants ||--o{ orders : receives
+    restaurants ||--o{ group_orders : "is chosen in"
     dishes ||--o{ cart_items : "is in"
+    group_orders ||--o{ group_members : has
+    group_members ||--o{ group_items : adds
+    dishes ||--o{ group_items : "is in"
 ```
 
 | Table | What it holds |
@@ -46,9 +51,12 @@ erDiagram
 | `restaurants`, `dishes` | The organisers' dataset. A dish whose allergens are `null` counts as unknown, not safe. |
 | `carts`, `cart_items` | One cart per user, from one restaurant, with any limits given for this order only. |
 | `confirmations` | Permission to place one exact cart, once, before it expires. `fingerprint` is a hash of what the user was shown. |
-| `orders` | Dish names and prices as they were when ordered, so later menu changes can't alter an old order. |
+| `orders` | Dish names and prices as they were when ordered, plus optional demo `payment_method` and `paid_at`. |
 | `chats` | The conversation, kept on the server so the browser can't rewrite it. |
-| `rate_limits`, `login_failures` | Counters for usage limits and login lockout. |
+| `group_orders` | Shared group order links (`code`, `host_id`, `restaurant_id`, `status`, 3-hour `expires_at`). |
+| `group_members` | Friends who joined a group order (`name`, `diet`, `allergens`, `token_hash`). Deleted when the group is deleted. |
+| `group_items` | Dishes added by each friend (`member_id`, `dish_id`, `quantity`). Deleted when the member is deleted. |
+| `rate_limits`, `login_failures` | Counters for usage limits (including group joins) and login lockout. |
 
 Every user-owned row points to `users` and is deleted with it.
 
@@ -102,7 +110,9 @@ Why does the confirmation ID live in code? An AI can make mistakes or be tricked
 | Second confirmation above ₹2,000 | `src/server/domain.ts` (`HIGH_VALUE_LIMIT = 2000`) and `src/server/orders.ts` | First `place_order` call on a cart > ₹2,000 refuses to place, returning `SECOND_CONFIRMATION_REQUIRED` and a fresh confirmation ID. |
 | Single-restaurant cart | `src/server/cart.ts` (`addToCart`) | Rejects mixing restaurants (`DIFFERENT_RESTAURANT`, HTTP 409) unless `replace_cart: true` is passed explicitly. |
 | Cross-user data isolation | `src/server/auth.ts`, `src/server/mcp/handler.ts`, `src/server/orders.ts`, `src/server/cart.ts` | Every query scopes by authenticated `user.id`. Accessing another user's order returns `ORDER_NOT_FOUND` (404), identical to a non-existent order. MCP accepts only bearer tokens, never session cookies. |
-| Account & token security | `src/server/auth.ts` | Passwords hashed with `scrypt` (`N=2^15`, `r=8`, `p=1`) and compared via `timingSafeEqual`. Unknown emails perform dummy derivation to avoid timing leaks. Tokens (`twg_...`) are stored only as SHA-256 hashes. Login locks out after 10 failures in 15 minutes (`TOO_MANY_ATTEMPTS`). |
+| Account & token security | `src/server/auth.ts`, `groups.ts` | Passwords hashed with `scrypt` (`N=2^15`, `r=8`, `p=1`) and compared via `timingSafeEqual`. Unknown emails perform dummy derivation to avoid timing leaks. Tokens (`twg_...` and friend `grp_...` cookies) are stored only as SHA-256 hashes. Login locks out after 10 failures in 15 minutes (`TOO_MANY_ATTEMPTS`). |
+| Group order safety | `src/server/groups.ts` | Every dish added by a friend must pass `findBlock`/`assertSafe` for **both** the friend's diet/allergens and the host's profile. When the host finishes the group order in one transaction, every dish is re-checked against both profiles before calling `addToCart`. Only the host can place the order through the normal bill; friends never see the host's address, email, budget, chat, or orders, and never see other friends' diet or allergies. |
+| Demo payments | `src/server/payments.ts`, `orders.ts` | Payment (`upi` or `card`) happens only **after** an order is placed (`POST /api/orders/[id]/pay`), enforced by an atomic `UPDATE ... WHERE paid_at IS NULL AND cancelled_at IS NULL`. Cancelling a paid order marks its payment status as `REFUNDED`. |
 | Unknown allergens rejected | `src/server/validation.ts` (`allergens`) | Rejects unsupported allergens with HTTP 400 instead of silently ignoring them. |
 | HTTP security headers | `next.config.ts` (`headers`) | Sends `Content-Security-Policy` (`frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Strict-Transport-Security`. |
 
@@ -155,7 +165,7 @@ The first three rules are instructions to the model (`src/server/agent/prompt.ts
 - **Better words (`src/components/record.ts`, `src/app/api/transcribe`):** The browser's recognition shows words live and notices silence, but it doesn't know our menu and writes "pavaji". So the message is also recorded, and Whisper on Groq writes the final version, with our dish names as a hint. If that fails, takes over 7 seconds or gives a very different length, the browser's words are used. A yes counts only if the browser heard it, so words that Whisper makes up can't place an order.
 - **Genie's voice (`speak.ts`):** The best voice in the browser is picked, Indian ones first, and customers can choose another on the Profile page. With a bill, Genie says the dishes, total, question and every warning, but not the sentences that repeat the bill.
 - **Genie's volume:** Replies are read one sentence at a time, because browsers can't change the volume in the middle of one. The volume is saved in the browser.
-- **Suggestions by time of day (`src/components/suggestions.ts`):** The start screen suggests dishes that suit the time in India, using only dishes this customer can order in their city.
+- **Suggestions by time of day and weather (`src/components/suggestions.ts`, `weather.ts`):** The start screen suggests dishes that suit the time in India and current weather (rain, ≥ 32°C, or ≤ 18°C), using only dishes this customer can order in their city. `weather.ts` fetches Open-Meteo forecasts using only the customer's `CITY_CENTRES` coordinates (never their exact location), cached for 30 minutes with a 1.5 s timeout and time-of-day fallback.
 - **Browsing (`src/components/browse.ts`, `home.tsx`, `restaurant.tsx`):** The start screen lists the restaurants in the customer's city with ratings, delivery times and prices, counting only dishes they can order. A restaurant's menu shows blocked dishes apart, with the reason. "Add" uses the same `addToCart` service as Genie and MCP, so the same checks apply, and "Review order" asks Genie for the bill, so there is still only one way to order.
 - **Photos (`public/dishes`):** The dataset has none, so each type of dish has one free-licence photo from Wikimedia Commons, cropped and brightened. They show the type of dish, not that restaurant's plate. Credits are on the `/credits` page, and a test checks that every dish has a photo and a credit.
 
